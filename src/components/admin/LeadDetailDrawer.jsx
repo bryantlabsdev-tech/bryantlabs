@@ -185,12 +185,14 @@ function LeadCommandCenter({
   onStatusChange,
   onSaveNotes,
   onSendIntroLink,
+  onSendClientPortalLink,
   onSaveFollowUp,
   onSavePortal,
   onEnableClientPortal,
   updatingStatus,
   savingNotes,
   sendingIntroLink,
+  sendingClientPortalLink,
   savingFollowUp,
   savingPortal,
   enablingPortal,
@@ -415,6 +417,25 @@ function LeadCommandCenter({
       void reloadActivities()
     } catch (sendError) {
       setIntroLinkError(sendError?.message ?? "We could not send the intro link.")
+    }
+  }
+
+  const handleSendClientPortalLink = async () => {
+    setPortalMessage("")
+    setPortalError("")
+
+    try {
+      const updatedLead = await onSendClientPortalLink(lead)
+      if (updatedLead?.portal_token) {
+        setPortalToken(updatedLead.portal_token)
+      }
+      if (updatedLead?.portal_enabled != null) {
+        setPortalEnabled(Boolean(updatedLead.portal_enabled))
+      }
+      setPortalMessage("Client portal link sent.")
+      void reloadActivities()
+    } catch (sendError) {
+      setPortalError(sendError?.message ?? "We could not send the client portal link.")
     }
   }
 
@@ -924,6 +945,15 @@ function LeadCommandCenter({
                 <Button
                   variant="secondary"
                   className="w-full"
+                  onClick={handleSendClientPortalLink}
+                  disabled={!lead.email || sendingClientPortalLink}
+                >
+                  <Mail className="h-4 w-4" />
+                  {sendingClientPortalLink ? "Sending…" : "Send client portal link"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="w-full"
                   onClick={handleSendIntroLink}
                   disabled={!lead.email || sendingIntroLink}
                 >
@@ -1107,12 +1137,14 @@ export default function LeadDetailDrawer({
   onStatusChange,
   onSaveNotes,
   onSendIntroLink,
+  onSendClientPortalLink = async () => null,
   onSaveFollowUp,
   onSavePortal,
   onEnableClientPortal,
   updatingStatus = false,
   savingNotes = false,
   sendingIntroLink = false,
+  sendingClientPortalLink = false,
   savingFollowUp = false,
   savingPortal = false,
   enablingPortal = false,
@@ -1127,12 +1159,14 @@ export default function LeadDetailDrawer({
           onStatusChange={onStatusChange}
           onSaveNotes={onSaveNotes}
           onSendIntroLink={onSendIntroLink}
+          onSendClientPortalLink={onSendClientPortalLink}
           onSaveFollowUp={onSaveFollowUp}
           onSavePortal={onSavePortal}
           onEnableClientPortal={onEnableClientPortal}
           updatingStatus={updatingStatus}
           savingNotes={savingNotes}
           sendingIntroLink={sendingIntroLink}
+          sendingClientPortalLink={sendingClientPortalLink}
           savingFollowUp={savingFollowUp}
           savingPortal={savingPortal}
           enablingPortal={enablingPortal}

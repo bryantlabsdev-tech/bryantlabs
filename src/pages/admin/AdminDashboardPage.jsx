@@ -17,6 +17,7 @@ import { usePageMeta } from "../../hooks/usePageMeta"
 import { useSiteAnalytics } from "../../hooks/useSiteAnalytics"
 import { trackIntroLinkSent, trackLeadStatusUpdated } from "../../lib/analytics"
 import { calculateDepositAmount, toNumberOrNull } from "../../lib/milestonePayments"
+import { sendClientPortalLinkEmail } from "../../lib/sendClientPortalLink"
 import { sendIntroLinkEmail } from "../../lib/sendIntroLinkEmail"
 
 const dashboardTabs = [
@@ -85,6 +86,7 @@ export default function AdminDashboardPage() {
   const [updatingLeadId, setUpdatingLeadId] = useState(null)
   const [savingNotesLeadId, setSavingNotesLeadId] = useState(null)
   const [sendingIntroLinkLeadId, setSendingIntroLinkLeadId] = useState(null)
+  const [sendingPortalLinkLeadId, setSendingPortalLinkLeadId] = useState(null)
   const [savingFollowUpLeadId, setSavingFollowUpLeadId] = useState(null)
   const [savingPortalLeadId, setSavingPortalLeadId] = useState(null)
   const [enablingPortalLeadId, setEnablingPortalLeadId] = useState(null)
@@ -93,6 +95,7 @@ export default function AdminDashboardPage() {
   const [showResetAnalyticsConfirm, setShowResetAnalyticsConfirm] = useState(false)
   const [resettingAnalytics, setResettingAnalytics] = useState(false)
   const [analyticsToastMessage, setAnalyticsToastMessage] = useState("")
+  const [errorToastMessage, setErrorToastMessage] = useState("")
   const [analyticsResetError, setAnalyticsResetError] = useState("")
   const showResetAnalyticsAction =
     activeTab === "analytics" && canResetSiteAnalytics(userEmail)
@@ -184,6 +187,56 @@ export default function AdminDashboardPage() {
       void trackIntroLinkSent({ lead_id: lead.id }, session?.user)
     } finally {
       setSendingIntroLinkLeadId(null)
+    }
+  }
+
+  const handleSendClientPortalLink = async (lead) => {
+    const accessToken = session?.access_token
+
+    if (!accessToken) {
+      throw new Error("You must be signed in to send portal links.")
+    }
+
+    if (sendingPortalLinkLeadId === lead.id) {
+      return lead
+    }
+
+    setSendingPortalLinkLeadId(lead.id)
+
+    try {
+      const result = await sendClientPortalLinkEmail({
+        accessToken,
+        leadId: lead.id,
+      })
+
+      const portalToken = String(result?.portalToken ?? "").trim()
+      const portalUrl = String(result?.portalUrl ?? "").trim()
+
+      const updatedLead = await updateLeadPortal(
+        lead.id,
+        {
+          portal_enabled: true,
+          portal_token: portalToken || lead.portal_token || null,
+          updated_at: new Date().toISOString(),
+        },
+        null,
+      )
+
+      setSelectedLead((current) =>
+        current?.id === updatedLead.id ? updatedLead : current,
+      )
+
+      setAnalyticsToastMessage(
+        portalUrl
+          ? "Client portal link sent successfully."
+          : "Client portal email sent successfully.",
+      )
+      return updatedLead
+    } catch (error) {
+      setErrorToastMessage(error?.message ?? "Could not send client portal link.")
+      throw error
+    } finally {
+      setSendingPortalLinkLeadId(null)
     }
   }
 
@@ -448,12 +501,14 @@ export default function AdminDashboardPage() {
         onSaveNotes={handleSaveNotes}
         onSaveFollowUp={handleSaveFollowUp}
         onSendIntroLink={handleSendIntroLink}
+        onSendClientPortalLink={handleSendClientPortalLink}
         onSavePortal={handleSavePortal}
         onEnableClientPortal={handleEnableClientPortal}
         updatingStatus={updatingLeadId === selectedLead?.id}
         savingNotes={savingNotesLeadId === selectedLead?.id}
         savingFollowUp={savingFollowUpLeadId === selectedLead?.id}
         sendingIntroLink={sendingIntroLinkLeadId === selectedLead?.id}
+        sendingClientPortalLink={sendingPortalLinkLeadId === selectedLead?.id}
         savingPortal={savingPortalLeadId === selectedLead?.id}
         enablingPortal={enablingPortalLeadId === selectedLead?.id}
       />
@@ -475,6 +530,11 @@ export default function AdminDashboardPage() {
       <AdminToast
         message={analyticsToastMessage}
         onDismiss={() => setAnalyticsToastMessage("")}
+      />
+      <AdminToast
+        message={errorToastMessage}
+        variant="error"
+        onDismiss={() => setErrorToastMessage("")}
       />
     </div>
   )
