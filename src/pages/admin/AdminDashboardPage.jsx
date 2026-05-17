@@ -16,6 +16,7 @@ import { useConsultationLeads } from "../../hooks/useConsultationLeads"
 import { usePageMeta } from "../../hooks/usePageMeta"
 import { useSiteAnalytics } from "../../hooks/useSiteAnalytics"
 import { trackIntroLinkSent, trackLeadStatusUpdated } from "../../lib/analytics"
+import { calculateDepositAmount, toNumberOrNull } from "../../lib/milestonePayments"
 import { sendIntroLinkEmail } from "../../lib/sendIntroLinkEmail"
 
 const dashboardTabs = [
@@ -37,14 +38,6 @@ function generatePortalToken(length = 32) {
   return Array.from({ length: tokenLength }, () =>
     alphabet[Math.floor(Math.random() * alphabet.length)],
   ).join("")
-}
-
-function toNumericOrNull(value) {
-  if (value == null || value === "") {
-    return null
-  }
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
 }
 
 export default function AdminDashboardPage() {
@@ -198,13 +191,10 @@ export default function AdminDashboardPage() {
     setSavingPortalLeadId(lead.id)
 
     try {
-      const totalProjectAmount = toNumericOrNull(updates.totalProjectAmount)
-      const depositPercent = toNumericOrNull(updates.depositPercent) ?? 25
-      const amountPaid = toNumericOrNull(updates.amountPaid) ?? 0
-      const depositAmount =
-        totalProjectAmount == null
-          ? null
-          : Number(((totalProjectAmount * depositPercent) / 100).toFixed(2))
+      const totalProjectAmount = toNumberOrNull(updates.totalProjectAmount)
+      const depositPercent = toNumberOrNull(updates.depositPercent) ?? 25
+      const amountPaid = toNumberOrNull(updates.amountPaid) ?? 0
+      const depositAmount = calculateDepositAmount(totalProjectAmount, depositPercent)
 
       const updatedLead = await updateLeadPortal(
         lead.id,

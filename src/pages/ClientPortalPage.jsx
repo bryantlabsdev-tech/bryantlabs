@@ -6,11 +6,25 @@ import { introCallCalendlyUrl } from "../config/scheduling"
 import { siteSeo } from "../config/seo"
 import { normalizeLeadStatus } from "../config/admin"
 import { usePageMeta } from "../hooks/usePageMeta"
+import {
+  PAYMENT_STATUS_LABELS,
+  calculateRemainingBalance,
+  findNextPaymentDue,
+  getStatusLabel,
+  normalizeMilestones,
+  toNumberOrNull,
+} from "../lib/milestonePayments"
 import { fetchClientPortalLead } from "../lib/clientPortal"
 
 const PAGE_TITLE = "Client Portal | Bryant Labs"
 const PAGE_DESCRIPTION = "Secure Bryant Labs project portal."
 const FALLBACK_CALENDLY_URL = import.meta.env.VITE_CALENDLY_INTRO_URL?.trim() ?? ""
+const MILESTONE_STATUS_LABELS = {
+  pending: "Payment Pending",
+  due: "Next Payment Due",
+  paid: "Paid",
+  completed: "Completed",
+}
 const PORTAL_STEPS = [
   "Intake Submitted",
   "Intro Scheduled",
@@ -114,14 +128,6 @@ function formatMaybe(value, fallback) {
   return text || fallback
 }
 
-function humanizeToken(value) {
-  return String(value ?? "")
-    .trim()
-    .split("_")
-    .join(" ")
-    .replace(/\b\w/g, (char) => char.toUpperCase())
-}
-
 function contextualEmpty(field) {
   const copy = {
     next_step: "Next actions will appear once onboarding is complete.",
@@ -148,19 +154,6 @@ function formatCurrency(value) {
     currency: "USD",
     maximumFractionDigits: 0,
   }).format(amount)
-}
-
-function normalizeMilestones(value) {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  return value.map((entry) => ({
-    title: String(entry?.title ?? "").trim(),
-    description: String(entry?.description ?? "").trim(),
-    amount: Number(entry?.amount ?? 0),
-    status: String(entry?.status ?? "pending").trim() || "pending",
-  }))
 }
 
 function getStatusMeta(projectStatus, leadStatus) {
@@ -327,29 +320,32 @@ export default function ClientPortalPage() {
     [],
   )
 
-  const statusMeta = getStatusMeta(lead?.project_status, lead?.status)
-  const timelineStep = getTimelineStepFromStatus(lead?.project_status, lead?.status)
-  const statusValue = statusMeta.label
+  const statusMeta = getStatusMeta(lead?.project_status, null)
+  const timelineStep = getTimelineStepFromStatus(lead?.project_status, null)
+  const statusValue = formatMaybe(lead?.project_status_label, statusMeta.label)
   const nextStep = formatMaybe(lead?.next_step, contextualEmpty("next_step"))
   const intakeSummary = formatMaybe(lead?.project_summary, contextualEmpty("project_summary"))
-  const milestones = normalizeMilestones(lead?.milestones)
-  const totalProjectAmount = Number(lead?.total_project_amount ?? 0)
-  const depositPercent = Number(lead?.deposit_percent ?? 25) || 25
-  const amountPaid = Number(lead?.amount_paid ?? 0) || 0
+  const milestones = normalizeMilestones(lead?.milestones).filter(
+    (milestone) => milestone.client_visible !== false,
+  )
+  const totalProjectAmount = toNumberOrNull(lead?.total_project_amount) ?? 0
+  const depositPercent = toNumberOrNull(lead?.deposit_percent) ?? 25
+  const amountPaid = toNumberOrNull(lead?.amount_paid) ?? 0
   const depositAmount =
-    Number(lead?.deposit_amount ?? NaN) || (totalProjectAmount > 0 ? (totalProjectAmount * depositPercent) / 100 : 0)
-  const remainingBalance = Math.max(totalProjectAmount - amountPaid, 0)
+    toNumberOrNull(lead?.deposit_amount) ||
+    (totalProjectAmount > 0 ? (totalProjectAmount * depositPercent) / 100 : 0)
+  const remainingBalance =
+    toNumberOrNull(lead?.remaining_balance) ??
+    Math.max(calculateRemainingBalance(totalProjectAmount, amountPaid) ?? 0, 0)
   const currentMilestone = formatMaybe(lead?.current_milestone, contextualEmpty("current_milestone"))
   const milestonePaymentStatus = formatMaybe(
-    humanizeToken(lead?.milestone_payment_status),
-    "Pending",
+    lead?.milestone_payment_status_label,
+    getStatusLabel(lead?.milestone_payment_status, PAYMENT_STATUS_LABELS, "Payment Pending"),
   )
   const milestoneNotes = formatMaybe(lead?.milestone_notes, contextualEmpty("milestone_notes"))
-  const nextMilestonePayment = milestones.find((entry) =>
-    ["pending", "due"].includes(entry.status.toLowerCase()),
-  )
+  const nextMilestonePayment = findNextPaymentDue(milestones)
   const bookingNeeded =
-    !["intro_scheduled", "proposal_sent", "closed_won"].includes(normalizeLeadStatus(lead?.status))
+    ["Intake Received", "In Review", "Proposal In Review"].includes(statusValue)
 
   if (loading) {
     return <LoadingPortalSkeleton />
@@ -518,13 +514,18 @@ export default function ClientPortalPage() {
                   <div className="flex items-start justify-between gap-3">
                     <p className="text-sm font-medium text-white">{milestone.title || `Milestone ${index + 1}`}</p>
                     <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] text-white/70">
-                      {humanizeToken(milestone.status)}
+                      {getStatusLabel(milestone.status, MILESTONE_STATUS_LABELS, "Payment Pending")}
                     </span>
                   </div>
                   {milestone.description ? (
                     <p className="mt-2 text-xs leading-relaxed text-white/65">{milestone.description}</p>
                   ) : null}
-                  <p className="mt-2 text-xs text-cyan-100/80">{formatCurrency(milestone.amount)}</p>
+                <p className="mt-2 text-xs text-cyan-100/80">{formatCurrency(milestone.amount)}</p>
+                {milestone.due_date ? (
+                  <p className="mt-1 text-[11px] text-white/55">
+                    Due {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(milestone.due_date))}
+                  </p>
+                ) : null}
                 </div>
               ))
             )}

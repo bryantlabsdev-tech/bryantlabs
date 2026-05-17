@@ -9,6 +9,15 @@ import {
   getLeadNextAction,
   getLeadSurfaceBadges,
 } from "../../lib/crmLeadHelpers"
+import {
+  MILESTONE_STATUS_VALUES,
+  calculateDepositAmount,
+  calculateRemainingBalance,
+  findNextPaymentDue,
+  normalizeMilestones,
+  toNumberOrNull,
+  validateMilestonePaymentModel,
+} from "../../lib/milestonePayments"
 import { digitsForTelHref } from "../../lib/optionalPhone"
 import Button from "../ui/Button"
 import LeadSurfaceBadges from "./LeadSurfaceBadges"
@@ -26,6 +35,8 @@ const PORTAL_PROJECT_STATUS_OPTIONS = [
   { value: "active_build", label: "Active Build" },
   { value: "awaiting_approval", label: "Awaiting Approval" },
   { value: "completed", label: "Completed" },
+  { value: "on_hold", label: "On Hold" },
+  { value: "archived", label: "Archived" },
 ]
 
 const PORTAL_PAYMENT_STATUS_OPTIONS = [
@@ -44,30 +55,27 @@ const PORTAL_MILESTONE_STATUS_OPTIONS = [
 ]
 
 const DEFAULT_MILESTONE = {
+  id: "",
   title: "",
   description: "",
   amount: "",
   status: "pending",
+  due_date: "",
+  deliverable_note: "",
+  client_visible: true,
+  sort_order: "",
+  completed_at: "",
+  paid_at: "",
 }
 
-function toNumericOrNull(value) {
-  if (value == null || value === "") {
-    return null
-  }
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-function normalizeMilestoneList(value) {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  return value.map((entry) => ({
-    title: String(entry?.title ?? "").trim(),
-    description: String(entry?.description ?? "").trim(),
-    amount: entry?.amount == null ? "" : String(entry.amount),
-    status: String(entry?.status ?? "pending").trim() || "pending",
+function toMilestoneInputRows(value) {
+  return normalizeMilestones(value).map((entry) => ({
+    ...entry,
+    amount: entry.amount == null ? "" : String(entry.amount),
+    due_date: entry.due_date ?? "",
+    deliverable_note: entry.deliverable_note ?? "",
+    completed_at: entry.completed_at ?? "",
+    paid_at: entry.paid_at ?? "",
   }))
 }
 
@@ -250,7 +258,7 @@ function LeadDetailDrawerPanel({
     lead.milestone_payment_status ?? "pending",
   )
   const [milestoneNotes, setMilestoneNotes] = useState(lead.milestone_notes ?? "")
-  const [milestones, setMilestones] = useState(normalizeMilestoneList(lead.milestones))
+  const [milestones, setMilestones] = useState(toMilestoneInputRows(lead.milestones))
   const [portalMessage, setPortalMessage] = useState("")
   const [portalError, setPortalError] = useState("")
   const [copiedPortalLink, setCopiedPortalLink] = useState(false)
@@ -279,7 +287,7 @@ function LeadDetailDrawerPanel({
       setCurrentMilestone(lead.current_milestone ?? "")
       setMilestonePaymentStatus(lead.milestone_payment_status ?? "pending")
       setMilestoneNotes(lead.milestone_notes ?? "")
-      setMilestones(normalizeMilestoneList(lead.milestones))
+      setMilestones(toMilestoneInputRows(lead.milestones))
       setPortalMessage("")
       setPortalError("")
       setCopiedPortalLink(false)
@@ -364,14 +372,35 @@ function LeadDetailDrawerPanel({
     setPortalError("")
 
     try {
-      const normalizedMilestones = milestones
-        .map((entry) => ({
+      const milestonePayload = milestones
+        .map((entry, index) => ({
+          id: String(entry.id ?? `ms_${index + 1}`),
           title: String(entry.title ?? "").trim(),
           description: String(entry.description ?? "").trim(),
-          amount: toNumericOrNull(entry.amount) ?? 0,
-          status: String(entry.status ?? "pending").trim() || "pending",
+          amount: toNumberOrNull(entry.amount) ?? 0,
+          status: MILESTONE_STATUS_VALUES.includes(String(entry.status ?? "").toLowerCase())
+            ? String(entry.status).toLowerCase()
+            : "pending",
+          due_date: String(entry.due_date ?? "").trim() || null,
+          deliverable_note: String(entry.deliverable_note ?? "").trim() || null,
+          client_visible: entry.client_visible !== false,
+          sort_order: toNumberOrNull(entry.sort_order) ?? index + 1,
+          completed_at: String(entry.completed_at ?? "").trim() || null,
+          paid_at: String(entry.paid_at ?? "").trim() || null,
         }))
         .filter((entry) => entry.title || entry.description || entry.amount > 0)
+
+      const validation = validateMilestonePaymentModel({
+        totalProjectAmount: totalProjectAmountInput,
+        depositPercent: depositPercentInput,
+        amountPaid: amountPaidInput,
+        milestones: milestonePayload,
+      })
+
+      if (validation.errors.length > 0) {
+        setPortalError(validation.errors[0])
+        return
+      }
 
       await onSavePortal(lead, {
         portalEnabled,
@@ -379,15 +408,19 @@ function LeadDetailDrawerPanel({
         projectStatus,
         nextStep: nextStep.trim(),
         paymentStatus,
-        totalProjectAmount: normalizeMoneyInput(totalProjectAmountInput),
-        depositPercent: normalizeMoneyInput(depositPercentInput),
-        amountPaid: normalizeMoneyInput(amountPaidInput),
+        totalProjectAmount: toNumberOrNull(totalProjectAmountInput),
+        depositPercent: toNumberOrNull(depositPercentInput),
+        amountPaid: toNumberOrNull(amountPaidInput),
         currentMilestone: currentMilestone.trim(),
         milestonePaymentStatus,
         milestoneNotes: milestoneNotes.trim(),
-        milestones: normalizedMilestones,
+        milestones: milestonePayload,
       })
-      setPortalMessage("Client portal details saved.")
+      setPortalMessage(
+        validation.warnings.length > 0
+          ? `Saved with warning: ${validation.warnings[0]}`
+          : "Client portal details saved.",
+      )
     } catch (saveError) {
       setPortalError(saveError?.message ?? "We could not save portal details.")
     }
@@ -426,14 +459,28 @@ function LeadDetailDrawerPanel({
     ? dateFormatter.format(new Date(lead.intro_link_sent_at))
     : null
   const portalLink = buildPortalLink(portalToken)
-  const totalProjectAmount = normalizeMoneyInput(totalProjectAmountInput) ?? 0
-  const depositPercent = normalizeMoneyInput(depositPercentInput) ?? 25
-  const amountPaid = normalizeMoneyInput(amountPaidInput) ?? 0
-  const depositAmount = totalProjectAmount > 0 ? (totalProjectAmount * depositPercent) / 100 : 0
-  const remainingBalance = Math.max(totalProjectAmount - amountPaid, 0)
-  const nextMilestoneDue = milestones.find((entry) =>
-    ["pending", "due"].includes(String(entry.status ?? "").toLowerCase()),
+  const draftMilestones = milestones.map((entry, index) => ({
+    ...entry,
+    id: String(entry.id ?? `ms_${index + 1}`),
+    amount: toNumberOrNull(entry.amount) ?? 0,
+    status: String(entry.status ?? "pending").toLowerCase(),
+    sort_order: toNumberOrNull(entry.sort_order) ?? index + 1,
+  }))
+  const validation = validateMilestonePaymentModel({
+    totalProjectAmount: totalProjectAmountInput,
+    depositPercent: depositPercentInput,
+    amountPaid: amountPaidInput,
+    milestones: draftMilestones,
+  })
+  const totalProjectAmount = validation.total ?? 0
+  const depositPercent = validation.percent
+  const amountPaid = validation.paid
+  const depositAmount = calculateDepositAmount(totalProjectAmount, depositPercent) ?? 0
+  const remainingBalance = Math.max(
+    calculateRemainingBalance(totalProjectAmount, amountPaid) ?? 0,
+    0,
   )
+  const nextMilestoneDue = findNextPaymentDue(draftMilestones)
 
   const updateMilestoneRow = (index, key, value) => {
     setMilestones((current) =>
@@ -444,7 +491,14 @@ function LeadDetailDrawerPanel({
   }
 
   const addMilestoneRow = () => {
-    setMilestones((current) => [...current, { ...DEFAULT_MILESTONE }])
+    setMilestones((current) => [
+      ...current,
+      {
+        ...DEFAULT_MILESTONE,
+        id: `ms_${Date.now()}_${current.length + 1}`,
+        sort_order: String(current.length + 1),
+      },
+    ])
   }
 
   const removeMilestoneRow = (index) => {
@@ -883,7 +937,16 @@ function LeadDetailDrawerPanel({
                 ) : (
                   milestones.map((milestone, index) => (
                     <div key={`${milestone.title}-${index}`} className="rounded-2xl border border-white/10 p-3">
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <input
+                          type="text"
+                          value={milestone.id}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "id", event.target.value)
+                          }
+                          placeholder="Milestone id"
+                          className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+                        />
                         <input
                           type="text"
                           value={milestone.title}
@@ -907,16 +970,7 @@ function LeadDetailDrawerPanel({
                           ))}
                         </select>
                       </div>
-                      <textarea
-                        value={milestone.description}
-                        onChange={(event) =>
-                          updateMilestoneRow(index, "description", event.target.value)
-                        }
-                        rows={2}
-                        placeholder="Milestone description"
-                        className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
-                      />
-                      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <div className="mt-2 grid gap-2 sm:grid-cols-3">
                         <input
                           type="number"
                           min="0"
@@ -928,6 +982,74 @@ function LeadDetailDrawerPanel({
                           placeholder="Milestone amount"
                           className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
                         />
+                        <input
+                          type="date"
+                          value={milestone.due_date || ""}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "due_date", event.target.value)
+                          }
+                          className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400/50"
+                        />
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={milestone.sort_order}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "sort_order", event.target.value)
+                          }
+                          placeholder="Sort order"
+                          className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+                        />
+                      </div>
+                      <textarea
+                        value={milestone.description}
+                        onChange={(event) =>
+                          updateMilestoneRow(index, "description", event.target.value)
+                        }
+                        rows={2}
+                        placeholder="Milestone description"
+                        className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+                      />
+                      <textarea
+                        value={milestone.deliverable_note || ""}
+                        onChange={(event) =>
+                          updateMilestoneRow(index, "deliverable_note", event.target.value)
+                        }
+                        rows={2}
+                        placeholder="Deliverable note (optional)"
+                        className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+                      />
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <input
+                          type="datetime-local"
+                          value={milestone.completed_at || ""}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "completed_at", event.target.value)
+                          }
+                          className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400/50"
+                        />
+                        <input
+                          type="datetime-local"
+                          value={milestone.paid_at || ""}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "paid_at", event.target.value)
+                          }
+                          className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400/50"
+                        />
+                      </div>
+                      <label className="mt-2 inline-flex items-center gap-2 text-xs text-white/75">
+                        <input
+                          type="checkbox"
+                          checked={milestone.client_visible !== false}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "client_visible", event.target.checked)
+                          }
+                          className="h-4 w-4 rounded border-white/20 bg-black/20 accent-cyan-300"
+                        />
+                        Client visible
+                      </label>
+                      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                         <Button
                           variant="secondary"
                           className="w-full px-3 py-2 text-xs sm:w-auto"
@@ -948,6 +1070,20 @@ function LeadDetailDrawerPanel({
                 {formatCurrency(normalizeMoneyInput(nextMilestoneDue.amount))})
               </p>
             ) : null}
+            <p className="mt-2 text-xs text-white/40">
+              Deposit, remaining balance, and next payment due are calculated automatically.
+            </p>
+
+            {validation.warnings.length > 0 ? (
+              <p className="mt-3 text-sm text-amber-100" role="status">
+                {validation.warnings[0]}
+              </p>
+            ) : null}
+            {validation.errors.length > 0 ? (
+              <p className="mt-3 text-sm text-rose-100" role="alert">
+                {validation.errors[0]}
+              </p>
+            ) : null}
 
             {portalMessage ? (
               <p className="mt-3 text-sm text-emerald-100" role="status">
@@ -960,7 +1096,11 @@ function LeadDetailDrawerPanel({
               </p>
             ) : null}
 
-            <Button className="mt-4 w-full" onClick={handleSavePortal} disabled={savingPortal}>
+            <Button
+              className="mt-4 w-full"
+              onClick={handleSavePortal}
+              disabled={savingPortal || validation.errors.length > 0}
+            >
               {savingPortal ? "Saving…" : "Save portal fields"}
             </Button>
           </Section>
