@@ -23,9 +23,48 @@ const PORTAL_SELECT_FIELDS = [
   "selected_session_price_label",
 ].join(",")
 
+function keyPrefix(value) {
+  const text = String(value ?? "").trim()
+  if (!text) {
+    return "missing"
+  }
+  return `${text.slice(0, 8)}…`
+}
+
+function decodeJwtRole(jwt) {
+  try {
+    const parts = String(jwt ?? "").split(".")
+    if (parts.length < 2) {
+      return null
+    }
+
+    const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf8"))
+    return typeof payload?.role === "string" ? payload.role : null
+  } catch {
+    return null
+  }
+}
+
+function getSupabaseServerUrl() {
+  return (
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    ""
+  )
+}
+
+function getSupabaseServiceKey() {
+  return (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_KEY ||
+    ""
+  )
+}
+
 function getServiceSupabaseClient() {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const url = getSupabaseServerUrl()
+  const serviceRoleKey = getSupabaseServiceKey()
 
   if (!url || !serviceRoleKey) {
     return null
@@ -57,17 +96,40 @@ export default async function handler(req, res) {
   }
 
   const token = readPortalToken(req)
+  const url = getSupabaseServerUrl()
+  const serviceKey = getSupabaseServiceKey()
+  const runtimeInfo = {
+    hasSupabaseUrl: Boolean(url),
+    hasServiceKey: Boolean(serviceKey),
+    serviceKeyPrefix: keyPrefix(serviceKey),
+    serviceKeyRole: decodeJwtRole(serviceKey),
+    vercelEnv: process.env.VERCEL_ENV || "unknown",
+    isVercelRuntime: Boolean(process.env.VERCEL),
+  }
+
+  console.info("[Bryant Labs] client-portal request", {
+    tokenPrefix: keyPrefix(token),
+    tokenLength: token.length,
+    runtimeInfo,
+  })
 
   if (!token || token.length < 24) {
     return res.status(404).json({ error: "Portal not available" })
   }
 
-  const supabase = getServiceSupabaseClient()
-
-  if (!supabase) {
-    return res.status(503).json({ error: "Portal service is not configured." })
+  if (!url || !serviceKey) {
+    console.error("[Bryant Labs] client-portal missing server config", runtimeInfo)
+    return res.status(503).json({
+      error: "Portal service is not configured.",
+      code: "portal_config_missing",
+    })
   }
 
+  if (runtimeInfo.serviceKeyRole && runtimeInfo.serviceKeyRole !== "service_role") {
+    console.error("[Bryant Labs] client-portal key role is not service_role", runtimeInfo)
+  }
+
+  const supabase = getServiceSupabaseClient()
   const { data, error } = await supabase
     .from("consultation_leads")
     .select(PORTAL_SELECT_FIELDS)
@@ -77,12 +139,25 @@ export default async function handler(req, res) {
     .maybeSingle()
 
   if (error) {
-    console.error("[Bryant Labs] client-portal lookup failed", {
+    console.error("[Bryant Labs] client-portal query failed", {
       code: error.code,
       message: error.message,
+      details: error.details,
+      hint: error.hint,
+      runtimeInfo,
+      tokenPrefix: keyPrefix(token),
     })
-    return res.status(503).json({ error: "Portal is temporarily unavailable." })
+    return res.status(500).json({
+      error: "Portal is temporarily unavailable.",
+      code: "portal_query_failed",
+    })
   }
+
+  console.info("[Bryant Labs] client-portal query result", {
+    found: Boolean(data),
+    tokenPrefix: keyPrefix(token),
+    portalEnabled: data?.portal_enabled ?? null,
+  })
 
   if (!data) {
     return res.status(404).json({ error: "Portal not available" })
