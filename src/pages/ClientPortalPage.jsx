@@ -7,6 +7,7 @@ import { siteSeo } from "../config/seo"
 import { normalizeLeadStatus } from "../config/admin"
 import { usePageMeta } from "../hooks/usePageMeta"
 import {
+  DEPOSIT_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   calculateRemainingBalance,
   findNextPaymentDue,
@@ -342,6 +343,10 @@ export default function ClientPortalPage() {
     lead?.milestone_payment_status_label,
     getStatusLabel(lead?.milestone_payment_status, PAYMENT_STATUS_LABELS, "Payment Pending"),
   )
+  const depositStatusLabel = formatMaybe(
+    lead?.deposit_status_label,
+    getStatusLabel(lead?.deposit_status, DEPOSIT_STATUS_LABELS, "Deposit Pending"),
+  )
   const milestoneNotes = formatMaybe(lead?.milestone_notes, contextualEmpty("milestone_notes"))
   const nextMilestonePayment = findNextPaymentDue(milestones)
   const bookingNeeded =
@@ -471,10 +476,21 @@ export default function ClientPortalPage() {
             <p className="mt-1 text-xs text-white/55">
               {depositPercent}% deposit required to begin delivery.
             </p>
+            <p className="mt-3 text-xs uppercase tracking-[0.18em] text-white/45">Deposit status</p>
+            <p className="mt-2 text-sm font-medium text-white/90">{depositStatusLabel}</p>
             <p className="mt-4 text-xs uppercase tracking-[0.18em] text-white/45">Amount paid</p>
             <p className="mt-2 text-lg font-semibold text-white">{formatCurrency(amountPaid)}</p>
             <p className="mt-4 text-xs uppercase tracking-[0.18em] text-white/45">Remaining balance</p>
             <p className="mt-2 text-lg font-semibold text-white">{formatCurrency(remainingBalance)}</p>
+            {lead?.deposit_paid_at ? (
+              <p className="mt-2 text-[11px] text-white/50">
+                Deposit paid{" "}
+                {new Intl.DateTimeFormat(undefined, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }).format(new Date(lead.deposit_paid_at))}
+              </p>
+            ) : null}
           </SurfaceCard>
 
           <SurfaceCard delay={0.25}>

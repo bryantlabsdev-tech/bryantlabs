@@ -3,11 +3,14 @@ import { Calendar, Check, Copy, Mail, Phone, Shield, X } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useLeadActivities } from "../../hooks/useLeadActivities"
 import {
+  DEPOSIT_STATUS_VALUES,
   MILESTONE_STATUS_VALUES,
   calculateDepositAmount,
   calculateRemainingBalance,
+  deriveCurrentMilestone,
   findNextPaymentDue,
   normalizeMilestones,
+  recalculateAmountPaid,
   toNumberOrNull,
   validateMilestonePaymentModel,
 } from "../../lib/milestonePayments"
@@ -52,6 +55,12 @@ const PORTAL_MILESTONE_STATUS_OPTIONS = [
   { value: "due", label: "Due" },
   { value: "paid", label: "Paid" },
   { value: "completed", label: "Completed" },
+]
+
+const DEPOSIT_STATUS_OPTIONS = [
+  { value: "pending", label: "Pending" },
+  { value: "due", label: "Due" },
+  { value: "paid", label: "Paid" },
 ]
 
 const DEFAULT_MILESTONE = {
@@ -115,6 +124,14 @@ function formatPlanningSessionLine(lead) {
     return `${sessionName} (${sessionPrice})`
   }
   return sessionName || sessionPrice || "—"
+}
+
+function humanizeToken(value) {
+  return String(value ?? "")
+    .trim()
+    .split("_")
+    .join(" ")
+    .replace(/\b\w/g, (char) => char.toUpperCase())
 }
 
 function buildPortalLink(token) {
@@ -219,10 +236,8 @@ function LeadCommandCenter({
   const [depositPercentInput, setDepositPercentInput] = useState(
     lead.deposit_percent == null ? "25" : String(lead.deposit_percent),
   )
-  const [amountPaidInput, setAmountPaidInput] = useState(
-    lead.amount_paid == null ? "0" : String(lead.amount_paid),
-  )
-  const [currentMilestone, setCurrentMilestone] = useState(lead.current_milestone ?? "")
+  const [depositStatus, setDepositStatus] = useState(lead.deposit_status ?? "pending")
+  const [depositPaidAt, setDepositPaidAt] = useState(lead.deposit_paid_at ?? "")
   const [milestonePaymentStatus, setMilestonePaymentStatus] = useState(
     lead.milestone_payment_status ?? "pending",
   )
@@ -253,21 +268,34 @@ function LeadCommandCenter({
     [milestones],
   )
 
+  const draftTotalProjectAmount = toNumberOrNull(totalProjectAmountInput)
+  const draftDepositPercent = toNumberOrNull(depositPercentInput) ?? 25
+  const draftDepositAmount = calculateDepositAmount(
+    draftTotalProjectAmount,
+    draftDepositPercent,
+  )
+  const amountPaid = recalculateAmountPaid({
+    milestones: draftMilestones,
+    depositStatus,
+    depositAmount: draftDepositAmount ?? 0,
+  })
+
   const validation = useMemo(
     () =>
       validateMilestonePaymentModel({
         totalProjectAmount: totalProjectAmountInput,
         depositPercent: depositPercentInput,
-        amountPaid: amountPaidInput,
+        depositStatus,
+        amountPaid,
         milestones: draftMilestones,
       }),
-    [amountPaidInput, depositPercentInput, draftMilestones, totalProjectAmountInput],
+    [amountPaid, depositPercentInput, depositStatus, draftMilestones, totalProjectAmountInput],
   )
 
   const totalProjectAmount = validation.total ?? 0
   const depositPercent = validation.percent
-  const amountPaid = validation.paid
   const depositAmount = calculateDepositAmount(totalProjectAmount, depositPercent) ?? 0
+  const suggestedCurrentMilestone = deriveCurrentMilestone(draftMilestones)
   const remainingBalance = Math.max(calculateRemainingBalance(totalProjectAmount, amountPaid) ?? 0, 0)
   const nextMilestoneDue = findNextPaymentDue(draftMilestones)
   const portalLink = buildPortalLink(portalToken)
@@ -290,8 +318,9 @@ function LeadCommandCenter({
       paymentStatus,
       totalProjectAmountInput,
       depositPercentInput,
-      amountPaidInput,
-      currentMilestone,
+      depositStatus,
+      depositPaidAt,
+      amountPaid,
       milestonePaymentStatus,
       milestoneNotes,
       milestones,
@@ -311,8 +340,8 @@ function LeadCommandCenter({
       setPaymentStatus(lead.payment_status ?? "pending")
       setTotalProjectAmountInput(lead.total_project_amount == null ? "" : String(lead.total_project_amount))
       setDepositPercentInput(lead.deposit_percent == null ? "25" : String(lead.deposit_percent))
-      setAmountPaidInput(lead.amount_paid == null ? "0" : String(lead.amount_paid))
-      setCurrentMilestone(lead.current_milestone ?? "")
+      setDepositStatus(lead.deposit_status ?? "pending")
+      setDepositPaidAt(lead.deposit_paid_at ?? "")
       setMilestonePaymentStatus(lead.milestone_payment_status ?? "pending")
       setMilestoneNotes(lead.milestone_notes ?? "")
       setMilestones(toMilestoneInputRows(lead.milestones))
@@ -489,8 +518,13 @@ function LeadCommandCenter({
         paymentStatus,
         totalProjectAmount: toNumberOrNull(totalProjectAmountInput),
         depositPercent: toNumberOrNull(depositPercentInput),
-        amountPaid: toNumberOrNull(amountPaidInput),
-        currentMilestone: currentMilestone.trim(),
+        depositStatus:
+          DEPOSIT_STATUS_VALUES.includes(String(depositStatus).toLowerCase())
+            ? String(depositStatus).toLowerCase()
+            : "pending",
+        depositPaidAt: depositStatus === "paid" ? depositPaidAt || new Date().toISOString() : null,
+        amountPaid,
+        currentMilestone: suggestedCurrentMilestone.trim(),
         milestonePaymentStatus,
         milestoneNotes: milestoneNotes.trim(),
         milestones: milestonePayload,
@@ -529,6 +563,53 @@ function LeadCommandCenter({
 
   const removeMilestoneRow = (index) => {
     setMilestones((current) => current.filter((_, rowIndex) => rowIndex !== index))
+  }
+
+  const setMilestoneWorkflowStatus = (index, status) => {
+    setMilestones((current) =>
+      current.map((entry, rowIndex) => {
+        if (rowIndex !== index) {
+          return entry
+        }
+
+        const nowIso = new Date().toISOString()
+        if (status === "due") {
+          return { ...entry, status: "due" }
+        }
+        if (status === "paid") {
+          if (entry.status === "paid" || entry.status === "completed") {
+            return entry
+          }
+          return { ...entry, status: "paid", paid_at: nowIso }
+        }
+        if (status === "completed") {
+          return {
+            ...entry,
+            status: "completed",
+            paid_at: entry.paid_at || nowIso,
+            completed_at: nowIso,
+          }
+        }
+        if (status === "pending") {
+          const priorStatus = String(entry.status ?? "")
+          if (["paid", "completed"].includes(priorStatus)) {
+            const confirmed = window.confirm(
+              "Resetting a paid/completed milestone will recalculate amount paid. Continue?",
+            )
+            if (!confirmed) {
+              return entry
+            }
+          }
+          return { ...entry, status: "pending", paid_at: "", completed_at: "" }
+        }
+        return entry
+      }),
+    )
+  }
+
+  const handleMarkDepositPaid = () => {
+    setDepositStatus("paid")
+    setDepositPaidAt(new Date().toISOString())
   }
 
   return (
@@ -648,15 +729,31 @@ function LeadCommandCenter({
                 </div>
                 <div>
                   <label className="text-xs font-medium uppercase tracking-[0.18em] text-white/50">
+                    Deposit status
+                  </label>
+                  <select
+                    value={depositStatus}
+                    onChange={(event) => setDepositStatus(event.target.value)}
+                    className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none focus:border-indigo-400/50"
+                  >
+                    {DEPOSIT_STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value} className="bg-elevated text-white">
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium uppercase tracking-[0.18em] text-white/50">
                     Amount paid
                   </label>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
-                    value={amountPaidInput}
-                    onChange={(event) => setAmountPaidInput(event.target.value)}
-                    className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none focus:border-indigo-400/50"
+                    value={String(amountPaid)}
+                    readOnly
+                    className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white/90 outline-none"
                   />
                 </div>
                 <div>
@@ -665,11 +762,29 @@ function LeadCommandCenter({
                   </label>
                   <input
                     type="text"
-                    value={currentMilestone}
-                    onChange={(event) => setCurrentMilestone(event.target.value)}
-                    className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none focus:border-indigo-400/50"
+                    value={suggestedCurrentMilestone}
+                    readOnly
+                    className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white/90 outline-none"
                   />
                 </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  className="px-3 py-2 text-xs"
+                  onClick={handleMarkDepositPaid}
+                  disabled={depositStatus === "paid"}
+                >
+                  Mark deposit paid
+                </Button>
+                <p className="text-xs text-white/55">
+                  {depositPaidAt
+                    ? `Deposit paid at ${new Intl.DateTimeFormat(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }).format(new Date(depositPaidAt))}`
+                    : "Deposit payment timestamp will appear after marked paid."}
+                </p>
               </div>
 
               <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -760,6 +875,43 @@ function LeadCommandCenter({
                               </option>
                             ))}
                           </select>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <span className="rounded-full border border-white/15 bg-white/5 px-2 py-1 text-[10px] uppercase tracking-[0.1em] text-white/75">
+                            {humanizeToken(milestone.status)}
+                          </span>
+                          <Button
+                            variant="secondary"
+                            className="px-2.5 py-1.5 text-[11px]"
+                            onClick={() => setMilestoneWorkflowStatus(index, "due")}
+                            disabled={milestone.status === "due"}
+                          >
+                            Mark Due
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="px-2.5 py-1.5 text-[11px]"
+                            onClick={() => setMilestoneWorkflowStatus(index, "paid")}
+                            disabled={["paid", "completed"].includes(milestone.status)}
+                          >
+                            Mark Paid
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="px-2.5 py-1.5 text-[11px]"
+                            onClick={() => setMilestoneWorkflowStatus(index, "completed")}
+                            disabled={milestone.status === "completed"}
+                          >
+                            Mark Completed
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="px-2.5 py-1.5 text-[11px]"
+                            onClick={() => setMilestoneWorkflowStatus(index, "pending")}
+                            disabled={milestone.status === "pending"}
+                          >
+                            Reset
+                          </Button>
                         </div>
 
                         <div className="mt-2 grid gap-2 md:grid-cols-3">

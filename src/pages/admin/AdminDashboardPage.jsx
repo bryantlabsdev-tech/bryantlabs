@@ -261,6 +261,8 @@ export default function AdminDashboardPage() {
           deposit_percent: depositPercent,
           deposit_amount: depositAmount,
           amount_paid: amountPaid,
+          deposit_status: updates.depositStatus || "pending",
+          deposit_paid_at: updates.depositPaidAt || null,
           current_milestone: updates.currentMilestone || null,
           milestone_payment_status: updates.milestonePaymentStatus || null,
           milestone_notes: updates.milestoneNotes || null,

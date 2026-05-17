@@ -19,6 +19,12 @@ export const PAYMENT_STATUS_LABELS = {
 }
 
 export const MILESTONE_STATUS_VALUES = ["pending", "due", "paid", "completed"]
+export const DEPOSIT_STATUS_VALUES = ["pending", "due", "paid"]
+export const DEPOSIT_STATUS_LABELS = {
+  pending: "Deposit Pending",
+  due: "Deposit Required",
+  paid: "Deposit Paid",
+}
 
 export function toNumberOrNull(value) {
   if (value == null || value === "") {
@@ -73,6 +79,39 @@ export function normalizeMilestones(value) {
   }))
 }
 
+export function recalculateAmountPaid({ milestones, depositStatus = "pending", depositAmount = 0 }) {
+  const normalizedMilestones = normalizeMilestones(milestones)
+  const paidMilestoneTotal = normalizedMilestones
+    .filter((milestone) => ["paid", "completed"].includes(milestone.status))
+    .reduce((sum, milestone) => sum + (toNumberOrNull(milestone.amount) ?? 0), 0)
+
+  const includeDeposit = String(depositStatus ?? "").toLowerCase() === "paid"
+  const deposit = includeDeposit ? toNumberOrNull(depositAmount) ?? 0 : 0
+  return Number((paidMilestoneTotal + deposit).toFixed(2))
+}
+
+export function deriveCurrentMilestone(milestones) {
+  const normalizedMilestones = normalizeMilestones(milestones).sort(
+    (a, b) => a.sort_order - b.sort_order,
+  )
+  const due = normalizedMilestones.find((milestone) => milestone.status === "due")
+  if (due?.title) {
+    return due.title
+  }
+
+  const pending = normalizedMilestones.find((milestone) => milestone.status === "pending")
+  if (pending?.title) {
+    return pending.title
+  }
+
+  const completed = normalizedMilestones.find((milestone) => milestone.status === "completed")
+  if (completed?.title) {
+    return completed.title
+  }
+
+  return "Completed"
+}
+
 export function findNextPaymentDue(milestones) {
   return (
     normalizeMilestones(milestones)
@@ -85,6 +124,7 @@ export function findNextPaymentDue(milestones) {
 export function validateMilestonePaymentModel({
   totalProjectAmount,
   depositPercent,
+  depositStatus = "pending",
   amountPaid,
   milestones,
 }) {
@@ -92,6 +132,7 @@ export function validateMilestonePaymentModel({
   const warnings = []
   const total = toNumberOrNull(totalProjectAmount)
   const percent = toNumberOrNull(depositPercent) ?? 25
+  const normalizedDepositStatus = String(depositStatus ?? "pending").trim().toLowerCase()
   const paid = toNumberOrNull(amountPaid) ?? 0
   const normalizedMilestones = normalizeMilestones(milestones)
   const remainingBalance = calculateRemainingBalance(total, paid)
@@ -101,6 +142,12 @@ export function validateMilestonePaymentModel({
   }
   if (percent < 0) {
     errors.push("Deposit percent cannot be negative.")
+  }
+  if (percent > 100) {
+    errors.push("Deposit percent cannot exceed 100.")
+  }
+  if (!DEPOSIT_STATUS_VALUES.includes(normalizedDepositStatus)) {
+    errors.push("Deposit status is invalid.")
   }
   if (paid < 0) {
     errors.push("Amount paid cannot be negative.")
@@ -142,5 +189,11 @@ export function validateMilestonePaymentModel({
     depositAmount: calculateDepositAmount(total, percent),
     remainingBalance,
     nextPaymentDue: findNextPaymentDue(normalizedMilestones),
+    suggestedAmountPaid: recalculateAmountPaid({
+      milestones: normalizedMilestones,
+      depositStatus: normalizedDepositStatus,
+      depositAmount: calculateDepositAmount(total, percent) ?? 0,
+    }),
+    suggestedCurrentMilestone: deriveCurrentMilestone(normalizedMilestones),
   }
 }

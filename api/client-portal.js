@@ -15,6 +15,8 @@ const PORTAL_SELECT_FIELDS = [
   "total_project_amount",
   "deposit_percent",
   "deposit_amount",
+  "deposit_status",
+  "deposit_paid_at",
   "amount_paid",
   "current_milestone",
   "milestone_payment_status",
@@ -42,6 +44,12 @@ const PAYMENT_STATUS_LABELS = {
   deposit_paid: "Deposit Paid",
   paid_in_full: "Paid in Full",
   overdue: "Overdue",
+}
+
+const DEPOSIT_STATUS_LABELS = {
+  pending: "Deposit Pending",
+  due: "Deposit Required",
+  paid: "Deposit Paid",
 }
 
 const MILESTONE_STATUS_LABELS = {
@@ -111,6 +119,9 @@ function toClientSafeLeadRow(row) {
     selected_session_name: row.selected_session_name,
     selected_session_price_label: row.selected_session_price_label,
     payment_status_label: getLabel(row.payment_status, PAYMENT_STATUS_LABELS, "Payment Pending"),
+    deposit_status: row.deposit_status,
+    deposit_status_label: getLabel(row.deposit_status, DEPOSIT_STATUS_LABELS, "Deposit Pending"),
+    deposit_paid_at: row.deposit_paid_at,
     total_project_amount: totalProjectAmount,
     deposit_percent: depositPercent,
     deposit_amount: depositAmount,
