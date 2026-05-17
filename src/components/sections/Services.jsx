@@ -9,7 +9,7 @@ export default function Services() {
   return (
     <section
       id="services"
-      className={`relative py-14 sm:py-20 lg:py-24 ${sectionSurface.lift}`}
+      className={`relative py-16 sm:py-20 lg:py-24 ${sectionSurface.lift}`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
@@ -18,12 +18,12 @@ export default function Services() {
           description="SaaS foundations, internal operations, field workflows, and AI-assisted products—milestone delivery, scoped engagements, and deploy-ready handoffs. Best with teams that value implementation fit over slide-deckware."
         />
 
-        <div className="mt-8 grid gap-3.5 sm:mt-12 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-9 grid gap-4 sm:mt-12 sm:gap-[1.375rem] md:grid-cols-2 xl:grid-cols-3">
           {services.map((service, index) => {
             const Icon = service.icon
             return (
               <ScrollReveal key={service.title} delay={index * 0.05}>
-                <GlassCard className="group h-full p-4 sm:p-6">
+                <GlassCard className="group h-full p-5 sm:p-[1.625rem]">
                   <div
                     className={`mb-4 inline-flex rounded-2xl bg-gradient-to-br ${service.accent} p-3 transition-transform duration-300 group-hover:scale-[1.02] sm:mb-5`}
                   >
@@ -32,7 +32,7 @@ export default function Services() {
                   <h3 className="text-lg font-semibold leading-snug text-white sm:text-xl">
                     {service.title}
                   </h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-muted sm:mt-3">
+                  <p className="mt-3 text-sm leading-relaxed text-muted sm:mt-[0.875rem]">
                     {service.description}
                   </p>
                 </GlassCard>
@@ -41,7 +41,7 @@ export default function Services() {
           })}
         </div>
 
-        <SectionBridge className="mt-9 sm:mt-11">
+        <SectionBridge className="mt-10 sm:mt-12">
           <p className="text-center text-sm leading-relaxed text-muted sm:text-left">
             <span className="font-medium text-white/85">Shipped systems below</span>{" "}
             show how those capabilities land in production—milestone-ready web and

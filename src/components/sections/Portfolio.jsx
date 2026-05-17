@@ -21,7 +21,7 @@ export default function Portfolio() {
   return (
     <section
       id="work"
-      className={`relative py-12 sm:py-20 lg:py-24 ${sectionSurface.band}`}
+      className={`relative py-16 sm:py-20 lg:py-24 ${sectionSurface.band}`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
@@ -30,14 +30,14 @@ export default function Portfolio() {
         />
 
         <ScrollReveal>
-          <p className="mx-auto mt-4 max-w-2xl text-center text-xs leading-relaxed text-white/45 sm:mt-5 sm:text-sm">
+          <p className="mx-auto mt-5 max-w-[42rem] text-center text-xs leading-relaxed text-white/45 sm:mt-6 sm:text-sm">
             We optimize for operational clarity, scoped handoffs, and implementation
             fit—software that stays legible after deploy, not stack theater.
           </p>
         </ScrollReveal>
 
         {featuredProject ? (
-          <div className="mt-7 sm:mt-12">
+          <div className="mt-8 sm:mt-12">
             <PortfolioProjectCard
               project={featuredProject}
               variant="featured"
@@ -50,18 +50,18 @@ export default function Portfolio() {
         ) : null}
 
         {supportingProjects.length > 0 ? (
-          <div className="mt-8 sm:mt-10">
+          <div className="mt-9 sm:mt-11">
             <ScrollReveal>
               <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/38">
                 Supporting builds
               </p>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted sm:text-sm">
+              <p className="mt-1.5 max-w-[40rem] text-xs leading-relaxed text-muted sm:text-sm">
                 Outcome-first summaries—stack tags stay capped; expand when you want
                 implementation detail.
               </p>
             </ScrollReveal>
 
-            <div className="mt-4 space-y-4 sm:mt-5 sm:space-y-5">
+            <div className="mt-5 space-y-[1.125rem] sm:mt-6 sm:space-y-5">
               {supportingProjects.map((project, index) => (
                 <PortfolioProjectCard
                   key={project.name}
@@ -77,13 +77,13 @@ export default function Portfolio() {
           </div>
         ) : null}
 
-        <ScrollReveal className="mt-10 sm:mt-16">
+        <ScrollReveal className="mt-12 sm:mt-16">
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-4 sm:px-7 sm:py-6">
             <div className="pointer-events-none absolute -right-16 -top-20 h-40 w-40 rounded-full bg-indigo-500/10 blur-3xl" />
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-indigo-300/75">
               What happens next
             </p>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
+            <p className="mt-2.5 max-w-[42rem] text-sm leading-relaxed text-muted sm:text-base">
               After builds, the engagement path below covers intake through milestones
               before pricing and support.
             </p>

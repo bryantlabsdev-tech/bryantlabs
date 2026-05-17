@@ -7,6 +7,7 @@ import { logAppError } from "./_lib/logError.js"
 const smtpHost = "mail.privateemail.com"
 const smtpPort = 587
 const introEmailSubject = "Schedule your Bryant Labs intro call"
+const isDevelopment = process.env.NODE_ENV !== "production"
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -48,6 +49,73 @@ function readPayload(body) {
     fullName,
     email,
   }
+}
+
+function serializeError(error) {
+  if (!error) {
+    return { message: "Unknown error" }
+  }
+
+  const plain = {
+    name: String(error.name ?? "Error"),
+    message: String(error.message ?? error),
+    code: error.code != null ? String(error.code) : undefined,
+    status: error.status != null ? Number(error.status) : undefined,
+    stack: typeof error.stack === "string" ? error.stack : undefined,
+  }
+
+  return Object.fromEntries(
+    Object.entries(plain).filter(([, value]) => value !== undefined),
+  )
+}
+
+function devErrorPayload(error) {
+  return isDevelopment ? { debug: serializeError(error) } : {}
+}
+
+function respondJson(res, status, payload) {
+  try {
+    res.setHeader("Content-Type", "application/json; charset=utf-8")
+    return res.status(status).json(payload)
+  } catch (responseError) {
+    console.error("[Bryant Labs] send-intro-link failed to send JSON response", {
+      status,
+      payload,
+      responseError: serializeError(responseError),
+    })
+    return res.status(500).end(
+      JSON.stringify({
+        error: "Internal server error",
+      }),
+    )
+  }
+}
+
+function readRequestBody(req) {
+  if (req.body == null) {
+    return {}
+  }
+
+  if (typeof req.body === "string") {
+    return JSON.parse(req.body)
+  }
+
+  if (typeof req.body === "object") {
+    return req.body
+  }
+
+  return {}
+}
+
+function maskEmail(value) {
+  const email = String(value ?? "").trim()
+  const atIndex = email.indexOf("@")
+
+  if (!email || atIndex < 1) {
+    return email
+  }
+
+  return `${email.slice(0, 2)}***${email.slice(atIndex)}`
 }
 
 function buildIntroEmailHtml({ fullName, calendlyUrl }) {
@@ -104,6 +172,24 @@ function summarizeSmtpResponse(info) {
   }
 }
 
+function validateIntroPayload(payload) {
+  const missing = []
+
+  if (!payload.email) {
+    missing.push("email")
+  }
+
+  if (!payload.fullName) {
+    missing.push("fullName")
+  }
+
+  if (!payload.leadId) {
+    missing.push("leadId")
+  }
+
+  return missing
+}
+
 async function verifyAdminRequest(req) {
   const accessToken = readAccessToken(req)
 
@@ -142,27 +228,46 @@ async function verifyAdminRequest(req) {
     return { ok: false, status: 503, error: "Admin access is not configured." }
   }
 
-  const supabase = createClient(url, anonKey)
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser(accessToken)
+  let user
 
-  if (error || !user?.email) {
+  try {
+    const supabase = createClient(url, anonKey)
+    const { data, error } = await supabase.auth.getUser(accessToken)
+
+    user = data?.user ?? null
+
+    if (error || !user?.email) {
+      await logAppError({
+        source: "send-intro-link",
+        severity: "warn",
+        message: "Intro link admin authentication failed.",
+        details: {
+          reason: "admin_auth_failed",
+          error: error?.message ?? "missing_user_email",
+        },
+      })
+
+      return { ok: false, status: 401, error: "Unauthorized" }
+    }
+  } catch (error) {
     await logAppError({
       source: "send-intro-link",
-      severity: "warn",
-      message: "Intro link admin authentication failed.",
+      message: "Intro link admin verification threw an unexpected error.",
       details: {
-        reason: "admin_auth_failed",
-        error: error?.message ?? "missing_user_email",
+        reason: "admin_verification_exception",
+        error: serializeError(error),
       },
     })
 
-    return { ok: false, status: 401, error: "Unauthorized" }
+    return {
+      ok: false,
+      status: 503,
+      error: "Admin verification service is temporarily unavailable.",
+      details: devErrorPayload(error),
+    }
   }
 
-  if (!isServerApprovedAdminEmail(user.email)) {
+  if (!isServerApprovedAdminEmail(user?.email)) {
     await logAppError({
       source: "send-intro-link",
       severity: "warn",
@@ -176,57 +281,143 @@ async function verifyAdminRequest(req) {
     return { ok: false, status: 403, error: "Forbidden" }
   }
 
-  return { ok: true, user }
+  return { ok: true, user, details: {} }
 }
 
 export default async function handler(req, res) {
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST")
-    return res.status(405).json({ error: "Method not allowed" })
-  }
-
-  const authResult = await verifyAdminRequest(req)
-
-  if (!authResult.ok) {
-    return res.status(authResult.status).json({ error: authResult.error })
-  }
-
-  const missingEnv = await logMissingEnvForRoute({
-    source: "send-intro-link",
-    keys: routeEnvRequirements["send-intro-link"],
-  })
-
-  if (missingEnv.includes("EMAIL_USER") || missingEnv.includes("EMAIL_PASSWORD")) {
-    return res.status(503).json({ error: "Email service is not configured." })
-  }
-
-  if (missingEnv.includes("CALENDLY_INTRO_URL")) {
-    return res.status(503).json({ error: "Calendly intro link is not configured." })
-  }
-
-  const emailUser = process.env.EMAIL_USER
-  const calendlyIntroUrl = process.env.CALENDLY_INTRO_URL
-
-  const payload = readPayload(req.body ?? {})
-  const missingFields = ["leadId", "fullName", "email"].filter((field) => !payload[field])
-
-  if (missingFields.length > 0) {
-    return res.status(400).json({
-      error: "Missing required lead fields.",
-      missingFields,
-    })
-  }
-
-  const transporter = createTransport()
-  const fromAddress = `Bryant Labs <${emailUser}>`
-
-  console.info("[Bryant Labs] Intro link email dispatch started", {
-    leadId: payload.leadId,
-    recipient: payload.email,
-    adminEmail: authResult.user.email,
-  })
-
   try {
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST")
+      return respondJson(res, 405, { error: "Method not allowed" })
+    }
+
+    let rawBody = {}
+
+    try {
+      rawBody = readRequestBody(req)
+    } catch (error) {
+      console.error("[Bryant Labs] send-intro-link request body parse failed", {
+        error: serializeError(error),
+        bodyType: typeof req.body,
+      })
+      return respondJson(res, 400, {
+        error: "Invalid JSON request body.",
+        ...devErrorPayload(error),
+      })
+    }
+
+    const payload = readPayload(rawBody)
+
+    console.info("[Bryant Labs] send-intro-link request received", {
+      leadId: payload.leadId || null,
+      requestBodyKeys:
+        rawBody && typeof rawBody === "object" ? Object.keys(rawBody) : [],
+      requestBodyPreview: {
+        leadId: payload.leadId || null,
+        fullName: payload.fullName || null,
+        email: maskEmail(payload.email),
+      },
+    })
+
+    const authResult = await verifyAdminRequest(req)
+
+    if (!authResult.ok) {
+      return respondJson(res, authResult.status, {
+        error: authResult.error,
+        ...(authResult.details ?? {}),
+      })
+    }
+
+    const missingEnv = await logMissingEnvForRoute({
+      source: "send-intro-link",
+      keys: routeEnvRequirements["send-intro-link"],
+    })
+
+    if (missingEnv.length > 0) {
+      console.error("[Bryant Labs] send-intro-link missing required env vars", {
+        missingEnv,
+      })
+    }
+
+    const missingPayloadFields = validateIntroPayload(payload)
+
+    if (missingPayloadFields.length > 0) {
+      return respondJson(res, 400, {
+        error: "Missing required lead fields.",
+        missingFields: missingPayloadFields,
+      })
+    }
+
+    const emailUser = String(process.env.EMAIL_USER ?? "").trim()
+    const emailPassword = String(process.env.EMAIL_PASSWORD ?? "").trim()
+    const calendlyIntroUrl = String(process.env.CALENDLY_INTRO_URL ?? "").trim()
+    const missingCriticalEnv = []
+
+    if (!emailUser) {
+      missingCriticalEnv.push("EMAIL_USER")
+    }
+
+    if (!emailPassword) {
+      missingCriticalEnv.push("EMAIL_PASSWORD")
+    }
+
+    if (!calendlyIntroUrl) {
+      missingCriticalEnv.push("CALENDLY_INTRO_URL")
+    }
+
+    if (missingCriticalEnv.length > 0) {
+      return respondJson(res, 503, {
+        error: "Required intro-link email configuration is missing.",
+        ...(isDevelopment ? { missingEnv: missingCriticalEnv } : {}),
+      })
+    }
+
+    console.info("[Bryant Labs] send-intro-link provider initialization", {
+      provider: "smtp_nodemailer",
+      host: smtpHost,
+      port: smtpPort,
+      hasEmailUser: Boolean(emailUser),
+      hasEmailPassword: Boolean(emailPassword),
+      calendlyIntroUrl,
+      targetEmail: maskEmail(payload.email),
+      adminEmail: authResult.user?.email ?? null,
+    })
+
+    const transporter = createTransport()
+    const fromAddress = `Bryant Labs <${emailUser}>`
+
+    try {
+      await transporter.verify()
+      console.info("[Bryant Labs] send-intro-link SMTP transport verified")
+    } catch (verifyError) {
+      console.error("[Bryant Labs] send-intro-link SMTP transport verify failed", {
+        error: serializeError(verifyError),
+      })
+
+      await logAppError({
+        source: "send-intro-link",
+        message: "SMTP transport verification failed before intro link dispatch.",
+        details: {
+          reason: "smtp_verify_failed",
+          leadId: payload.leadId,
+          email: payload.email,
+          error: serializeError(verifyError),
+        },
+      })
+
+      return respondJson(res, 503, {
+        error: "Email service is temporarily unavailable.",
+        ...devErrorPayload(verifyError),
+      })
+    }
+
+    console.info("[Bryant Labs] Intro link email dispatch started", {
+      leadId: payload.leadId,
+      recipient: maskEmail(payload.email),
+      calendlyIntroUrl,
+      adminEmail: authResult.user?.email ?? null,
+    })
+
     const info = await transporter.sendMail({
       from: fromAddress,
       replyTo: emailUser,
@@ -244,31 +435,36 @@ export default async function handler(req, res) {
 
     console.info("[Bryant Labs] Intro link email sent successfully", {
       leadId: payload.leadId,
-      recipient: payload.email,
-      adminEmail: authResult.user.email,
+      recipient: maskEmail(payload.email),
+      calendlyIntroUrl,
+      adminEmail: authResult.user?.email ?? null,
       smtp: summarizeSmtpResponse(info),
     })
 
-    return res.status(200).json({
+    return respondJson(res, 200, {
       success: true,
       leadId: payload.leadId,
       introLinkSent: true,
     })
   } catch (error) {
+    console.error("[Bryant Labs] send-intro-link unhandled failure", {
+      error: serializeError(error),
+      stack: error?.stack,
+    })
+
     await logAppError({
       source: "send-intro-link",
       message: "Intro link email failed to send.",
       details: {
-        reason: "smtp_dispatch_failed",
-        error: error.message,
-        leadId: payload.leadId,
-        email: payload.email,
+        reason: "send_intro_link_unhandled_exception",
+        error: serializeError(error),
       },
     })
 
-    return res.status(502).json({
+    return respondJson(res, 503, {
       error: "Intro call email could not be sent.",
       introLinkSent: false,
+      ...devErrorPayload(error),
     })
   }
 }

@@ -113,7 +113,12 @@ function LeadDetailDrawerPanel({
   sendingIntroLink,
   savingFollowUp,
 }) {
-  const { items: activities, loading: activitiesLoading, reloadActivities } =
+  const {
+    items: activities,
+    loading: activitiesLoading,
+    schemaUnavailable: activitiesSchemaUnavailable,
+    reloadActivities,
+  } =
     useLeadActivities(lead?.id, lead?.updated_at)
   const [notes, setNotes] = useState(lead.admin_notes ?? "")
   const [followUpDate, setFollowUpDate] = useState(toDateInputValue(lead.next_follow_up_at))
@@ -450,6 +455,10 @@ function LeadDetailDrawerPanel({
           <Section eyebrow="Activity" title="Timeline" description="Recent CRM actions for this lead.">
             {activitiesLoading ? (
               <p className="text-sm text-muted">Loading activity…</p>
+            ) : activitiesSchemaUnavailable ? (
+              <p className="text-sm text-muted">
+                Activity log is temporarily unavailable in this environment.
+              </p>
             ) : activities.length === 0 ? (
               <p className="text-sm text-muted">No logged activity yet.</p>
             ) : (

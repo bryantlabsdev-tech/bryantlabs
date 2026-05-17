@@ -41,7 +41,7 @@ export default function Pricing() {
           description={pricingIntro}
         />
 
-        <ScrollReveal className="mx-auto mt-8 max-w-3xl sm:mt-10">
+        <ScrollReveal className="mx-auto mt-9 max-w-3xl sm:mt-10">
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3.5 sm:px-5 sm:py-4">
             <p className="text-center text-xs font-medium uppercase tracking-[0.14em] text-white/45">
               {pricingMilestoneAlignmentEyebrow}
@@ -52,7 +52,7 @@ export default function Pricing() {
           </div>
         </ScrollReveal>
 
-        <ScrollReveal className="mx-auto mt-5 max-w-3xl sm:mt-6">
+        <ScrollReveal className="mx-auto mt-6 max-w-3xl sm:mt-7">
           <p className="text-center text-sm leading-relaxed text-muted sm:text-[0.9375rem]">
             {pricingToIntakeBridge}
           </p>
@@ -69,11 +69,11 @@ export default function Pricing() {
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300/85">
                 {pricingPrimaryPathTitle}
               </p>
-              <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted sm:text-base">
+              <p className="mt-[0.875rem] max-w-3xl text-sm leading-relaxed text-muted sm:text-base">
                 {pricingPrimaryPathBody}
               </p>
 
-              <div className="mt-6 rounded-2xl border border-cyan-400/12 bg-gradient-to-br from-cyan-500/[0.07] via-transparent to-transparent px-4 py-3.5 sm:px-5 sm:py-4">
+              <div className="mt-7 rounded-2xl border border-cyan-400/12 bg-gradient-to-br from-cyan-500/[0.07] via-transparent to-transparent px-4 py-4 sm:px-5 sm:py-[1.125rem]">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-300/85">
                   {pricingFirstReplyEyebrow}
                 </p>
@@ -82,11 +82,11 @@ export default function Pricing() {
                 </p>
               </div>
 
-              <div className="mt-8 space-y-4 border-t border-white/[0.08] pt-8">
+              <div className="mt-8 space-y-[1.125rem] border-t border-white/[0.08] pt-8">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">
                   {pricingReferenceBandsTitle}
                 </p>
-                <div className="mt-5 divide-y divide-white/[0.08]">
+                <div className="mt-[1.375rem] divide-y divide-white/[0.08]">
                   {buildTiers.map((tier) => (
                     <div
                       key={tier.id}
@@ -101,9 +101,9 @@ export default function Pricing() {
                           {tier.priceNote}
                         </p>
                         <p className="mt-1 text-lg font-semibold text-white sm:text-xl">{tier.name}</p>
-                        <p className="mt-2 text-sm leading-relaxed text-muted">{tier.description}</p>
+                        <p className="mt-[0.625rem] text-sm leading-relaxed text-muted">{tier.description}</p>
                         {tier.features?.length ? (
-                          <ul className="mt-3 space-y-1.5 text-xs leading-snug text-white/55 sm:text-[0.8125rem]">
+                          <ul className="mt-[0.875rem] space-y-2 text-xs leading-snug text-white/55 sm:text-[0.8125rem]">
                             {tier.features.map((feature) => (
                               <li key={feature} className="flex gap-2">
                                 <Check
@@ -134,9 +134,9 @@ export default function Pricing() {
                       </div>
                       <p className="text-xl font-semibold text-white sm:text-2xl">{retainerTier.price}</p>
                     </div>
-                    <p className="mt-3 text-sm leading-relaxed text-muted">{retainerTier.description}</p>
+                    <p className="mt-[0.875rem] text-sm leading-relaxed text-muted">{retainerTier.description}</p>
                     {retainerTier.features?.length ? (
-                      <ul className="mt-3 space-y-1.5 text-xs leading-snug text-white/55 sm:text-[0.8125rem]">
+                      <ul className="mt-[0.875rem] space-y-2 text-xs leading-snug text-white/55 sm:text-[0.8125rem]">
                         {retainerTier.features.map((feature) => (
                           <li key={feature} className="flex gap-2">
                             <Check
@@ -152,7 +152,7 @@ export default function Pricing() {
                 ) : null}
               </div>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+              <div className="mt-9 flex flex-col gap-[0.875rem] sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                 <p className="max-w-xl text-xs leading-relaxed text-white/50 sm:text-sm">
                   {pricingBandsDisclaimer}
                 </p>
@@ -169,15 +169,15 @@ export default function Pricing() {
           </GlassCard>
         </ScrollReveal>
 
-        <ScrollReveal className="mt-8 sm:mt-10">
+        <ScrollReveal className="mt-9 sm:mt-10">
           <div className="mx-auto max-w-3xl rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-4 sm:px-6 sm:py-5">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">
               {pricingMilestoneExampleTitle}
             </p>
-            <p className="mt-2 text-xs leading-relaxed text-muted sm:text-sm">
+            <p className="mt-[0.625rem] text-xs leading-relaxed text-muted sm:text-sm">
               {pricingMilestoneExampleIntro}
             </p>
-            <ul className="mt-4 space-y-2.5 text-sm leading-snug text-white/80 sm:text-[0.9375rem]">
+            <ul className="mt-[1.125rem] space-y-2.5 text-sm leading-snug text-white/80 sm:text-[0.9375rem]">
               {pricingMilestoneExamplePhases.map((line) => (
                 <li key={line} className="flex gap-2.5">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400/70" aria-hidden />
@@ -188,7 +188,7 @@ export default function Pricing() {
           </div>
         </ScrollReveal>
 
-        <ScrollReveal className="mt-7 sm:mt-9">
+        <ScrollReveal className="mt-8 sm:mt-10">
           <p className="max-w-3xl text-sm leading-relaxed text-muted">
             {pricingPaymentNote}
           </p>

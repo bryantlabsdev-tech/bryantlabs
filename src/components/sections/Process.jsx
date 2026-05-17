@@ -87,7 +87,7 @@ export default function Process() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-indigo-950/10 to-transparent blur-2xl" />
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <SectionBridge className="mb-8 sm:mb-10">
-          <p className="text-sm leading-relaxed text-muted">
+          <p className="max-w-3xl text-sm leading-relaxed text-muted">
             Shipped systems above; below is how work is sequenced—intake, milestones,
             and approvals before pricing or support.
           </p>
@@ -99,27 +99,27 @@ export default function Process() {
           description={projectForwardIntro}
         />
 
-        <div className="mt-10 lg:mt-14 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(200px,260px)] lg:items-start lg:gap-12 xl:gap-16">
+        <div className="mt-10 lg:mt-14 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(210px,270px)] lg:items-start lg:gap-12 xl:gap-16">
           <div className="relative max-w-3xl lg:max-w-none">
             <div
               className="absolute left-[0.65rem] top-2 bottom-2 w-px bg-gradient-to-b from-cyan-400/35 via-white/12 to-white/5 sm:left-[0.85rem]"
               aria-hidden
             />
-            <ul className="relative space-y-8 sm:space-y-10">
+            <ul className="relative space-y-8 sm:space-y-9">
               {projectForwardSteps.map((item, index) => (
                 <ScrollReveal key={item.step} delay={index * 0.05}>
-                  <li className="relative flex gap-5 sm:gap-6 pl-9 sm:pl-11">
+                  <li className="relative flex gap-5 pl-9 sm:gap-6 sm:pl-11">
                     <span
                       className="absolute left-0 top-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-cyan-400/40 bg-ink text-[10px] font-bold text-cyan-200/95 shadow-[0_0_0_4px_rgba(5,5,8,0.85)] sm:left-0.5 sm:top-1 sm:h-7 sm:w-7 sm:text-[11px]"
                       aria-hidden
                     >
                       {item.step}
                     </span>
-                    <div className="min-w-0 flex-1 rounded-2xl border border-white/8 bg-white/[0.025] px-4 py-4 sm:px-5 sm:py-5">
+                    <div className="min-w-0 flex-1 rounded-2xl border border-white/8 bg-white/[0.025] px-4 py-[1.125rem] sm:px-5 sm:py-5">
                       <h3 className="text-lg font-semibold text-white sm:text-xl">
                         {item.title}
                       </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-muted">
+                      <p className="mt-2.5 text-sm leading-relaxed text-muted">
                         {item.description}
                       </p>
                     </div>
@@ -129,7 +129,7 @@ export default function Process() {
             </ul>
           </div>
 
-          <div className="mt-10 space-y-4 lg:sticky lg:top-28 lg:mt-0">
+          <div className="mt-10 space-y-[1.125rem] lg:sticky lg:top-28 lg:mt-0">
             <ScrollReveal>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">
                 Studio preview

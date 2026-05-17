@@ -197,12 +197,12 @@ export default function Contact() {
         />
 
         <ScrollReveal className="mt-5 sm:mt-6">
-          <p className="max-w-3xl text-xs leading-relaxed text-white/50 sm:text-sm">
+          <p className="max-w-[44rem] text-xs leading-relaxed text-white/50 sm:text-sm">
             {sessionIntakeExpectationsCopy}
           </p>
         </ScrollReveal>
 
-        <div className="mt-8 grid gap-6 sm:mt-12 lg:grid-cols-[1.45fr_0.85fr]">
+        <div className="mt-9 grid gap-6 sm:mt-12 lg:grid-cols-[1.45fr_0.85fr] lg:gap-7">
           <ScrollReveal className="order-2 lg:order-1">
             {intakeSucceeded ? (
               <GlassCard hover={false} className="p-5 sm:p-8">
@@ -217,7 +217,7 @@ export default function Contact() {
                   <h2 className="mt-6 text-lg font-semibold text-white sm:text-xl">
                     {sessionPostSuccessTitle}
                   </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-muted sm:text-[0.9375rem]">
+                  <p className="mt-[0.625rem] text-sm leading-relaxed text-muted sm:text-[0.9375rem]">
                     {sessionPostSuccessIntro}
                   </p>
                   <ul className="mt-5 space-y-3">
@@ -234,7 +234,7 @@ export default function Contact() {
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-6 text-sm leading-relaxed text-white/70">
+                  <p className="mt-[1.625rem] text-sm leading-relaxed text-white/70">
                     {sessionPostSuccessFooterHint}
                   </p>
                   <a
@@ -245,7 +245,7 @@ export default function Contact() {
                     projects@bryantlabs.dev
                   </a>
 
-                  <div className="mt-8 border-t border-white/[0.08] pt-6">
+                  <div className="mt-8 border-t border-white/[0.08] pt-[1.625rem]">
                     <Button
                       type="button"
                       variant="secondary"
@@ -263,14 +263,14 @@ export default function Contact() {
               </GlassCard>
             ) : (
               <GlassCard hover={false} className="p-5 sm:p-8">
-                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3.5 sm:px-5 sm:py-4">
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-4 sm:px-5 sm:py-[1.125rem]">
                   <p className="text-sm leading-relaxed text-white/85 sm:text-[0.9375rem]">
                     {sessionIntakeReciprocalCopy}
                   </p>
                 </div>
 
                 <form
-                  className="mt-6 space-y-6 sm:mt-8 sm:space-y-7"
+                  className="mt-[1.625rem] space-y-[1.625rem] sm:mt-8 sm:space-y-7"
                   onSubmit={handleSubmit}
                   onFocusCapture={handleIntakeInteraction}
                   noValidate
@@ -443,11 +443,11 @@ export default function Contact() {
           <ScrollReveal delay={0.08} className="order-1 lg:order-2">
             <GlassCard className="h-full p-5 sm:p-8">
               <p className="text-sm font-medium text-white">{sessionSidebarWhatNextTitle}</p>
-              <p className="mt-2 text-sm leading-relaxed text-muted">
+              <p className="mt-[0.625rem] text-sm leading-relaxed text-muted">
                 {sessionSidebarFlowIntro}
               </p>
 
-              <ul className="mt-4 space-y-2.5 text-xs leading-relaxed text-white/70 sm:text-sm">
+              <ul className="mt-[1.125rem] space-y-2.5 text-xs leading-relaxed text-white/70 sm:text-sm">
                 {sessionPathAfterBriefLines.map((line) => (
                   <li key={line} className="flex gap-2">
                     <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-cyan-400/60" aria-hidden />
@@ -456,11 +456,11 @@ export default function Contact() {
                 ))}
               </ul>
 
-              <p className="mt-5 text-xs leading-relaxed text-white/55 sm:text-sm">
+              <p className="mt-6 text-xs leading-relaxed text-white/55 sm:text-sm">
                 {sessionCreditCopy}
               </p>
 
-              <div className="mt-8 rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-4">
+              <div className="mt-[2.125rem] rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-[1.125rem]">
                 <p className="text-sm font-medium text-white">{introCallTitle}</p>
                 <p className="mt-2 text-sm leading-relaxed text-muted">
                   {introCallSchedulingCopy}

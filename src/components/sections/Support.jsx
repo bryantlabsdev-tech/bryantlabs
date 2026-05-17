@@ -24,7 +24,7 @@ export default function Support() {
             {supportPlans.map((plan, index) => (
               <ScrollReveal key={plan.name} delay={index * 0.05}>
                 <div
-                  className={`flex flex-col gap-6 px-5 py-8 sm:px-7 sm:py-9 lg:flex-row lg:items-start lg:gap-10 ${
+                  className={`flex flex-col gap-[1.625rem] px-5 py-8 sm:px-7 sm:py-9 lg:flex-row lg:items-start lg:gap-10 ${
                     plan.highlighted
                       ? "bg-white/[0.03] lg:border-l-2 lg:border-l-indigo-400/35"
                       : ""
@@ -34,11 +34,11 @@ export default function Support() {
                     <h3 className="text-xl font-semibold text-white sm:text-2xl">
                       {plan.name}
                     </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-muted">
+                    <p className="mt-[0.875rem] text-sm leading-relaxed text-muted">
                       {plan.description}
                     </p>
                   </div>
-                  <ul className="grid flex-1 gap-x-8 gap-y-2.5 sm:grid-cols-2">
+                  <ul className="grid flex-1 gap-x-8 gap-y-3 sm:grid-cols-2">
                     {plan.features.map((feature) => (
                       <li
                         key={feature}
@@ -49,7 +49,7 @@ export default function Support() {
                       </li>
                     ))}
                   </ul>
-                  <div className="flex shrink-0 lg:w-44 lg:flex-col lg:items-stretch lg:justify-center">
+                  <div className="flex shrink-0 pt-1 lg:w-44 lg:flex-col lg:items-stretch lg:justify-center lg:pt-0">
                     <Button
                       href="/#contact"
                       variant={plan.highlighted ? "primary" : "secondary"}

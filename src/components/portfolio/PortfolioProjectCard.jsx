@@ -49,12 +49,12 @@ export default function PortfolioProjectCard({
   const articleFeatured =
     "relative overflow-hidden rounded-[2rem] border border-white/[0.11] bg-gradient-to-br from-white/[0.055] via-white/[0.028] to-white/[0.018] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:p-8 lg:p-10"
   const articleSupporting =
-    "rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:p-3.5 lg:p-4"
+    "rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:p-4 lg:p-[1.125rem]"
 
   const gridFeatured =
-    "grid items-start gap-5 sm:gap-8 lg:grid-cols-12 lg:gap-10 lg:items-center"
+    "grid items-start gap-5 sm:gap-8 lg:grid-cols-12 lg:gap-11 lg:items-center"
   const gridSupporting =
-    "grid items-center gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5"
+    "grid items-center gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6"
 
   return (
     <ScrollReveal delay={delay}>
@@ -83,7 +83,7 @@ export default function PortfolioProjectCard({
                 Flagship build
               </span>
             ) : null}
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-indigo-300/80">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-indigo-300/80 sm:text-xs">
               {project.category}
             </p>
             <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-white/70">
@@ -105,7 +105,7 @@ export default function PortfolioProjectCard({
             className={
               isFeatured
                 ? "mt-2 text-base leading-snug text-white/85 sm:mt-3 sm:text-lg lg:text-xl"
-                : "mt-1.5 text-sm leading-snug text-white/80 max-sm:line-clamp-2 sm:text-base"
+                : "mt-2 text-sm leading-snug text-white/80 max-sm:line-clamp-2 sm:text-base"
             }
           >
             {project.tagline}
@@ -115,8 +115,8 @@ export default function PortfolioProjectCard({
             title={!isFeatured ? project.description : undefined}
             className={
               isFeatured
-                ? "mt-3 text-sm leading-relaxed text-muted max-sm:line-clamp-5 sm:mt-4 sm:text-base lg:max-w-none lg:leading-relaxed"
-                : "mt-2.5 text-sm leading-relaxed text-muted line-clamp-3 sm:mt-3"
+                ? "mt-[0.875rem] text-sm leading-relaxed text-muted max-sm:line-clamp-5 sm:mt-[1.125rem] sm:text-base lg:max-w-none lg:leading-relaxed"
+                : "mt-2.5 text-sm leading-relaxed text-muted line-clamp-3 sm:mt-[0.875rem]"
             }
           >
             {project.description}
@@ -127,7 +127,7 @@ export default function PortfolioProjectCard({
               className={
                 isFeatured
                   ? "mt-5 space-y-2.5 border-t border-white/[0.08] pt-5 sm:mt-6 sm:space-y-3 sm:pt-6"
-                  : "mt-3.5 space-y-1.5 border-t border-white/[0.06] pt-3.5 sm:mt-4 sm:space-y-2 sm:pt-4"
+                  : "mt-4 space-y-2 border-t border-white/[0.06] pt-4 sm:mt-[1.125rem] sm:space-y-2 sm:pt-[1.125rem]"
               }
             >
               {project.highlights.map((item) => (
@@ -153,7 +153,7 @@ export default function PortfolioProjectCard({
               className={
                 isFeatured
                   ? "mt-6 border-t border-white/[0.08] pt-6 sm:mt-7 sm:pt-7"
-                  : "mt-4 border-t border-white/[0.06] pt-4 sm:mt-4 sm:pt-4"
+                  : "mt-[1.125rem] border-t border-white/[0.06] pt-[1.125rem] sm:mt-5 sm:pt-5"
               }
             >
               <p
@@ -243,7 +243,7 @@ export default function PortfolioProjectCard({
               className={
                 isFeatured
                   ? "mt-5 flex flex-col gap-3 sm:mt-6 sm:flex-row sm:flex-wrap sm:gap-3"
-                  : "mt-2.5 flex flex-col gap-2 sm:mt-3 sm:flex-row sm:flex-wrap sm:gap-2.5"
+                  : "mt-3.5 flex flex-col gap-2.5 sm:mt-4 sm:flex-row sm:flex-wrap sm:gap-3"
               }
             >
               {project.links?.length > 0 ? (

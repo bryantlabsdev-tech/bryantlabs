@@ -3,12 +3,69 @@ import { getLeadStatusLabel } from "../config/admin"
 import { getSupabaseClient } from "../lib/supabaseClient"
 
 const PAGE_SIZE = 25
+let leadActivitiesInsertDisabled = false
+let leadActivitiesInsertSchemaErrorLogged = false
+
+function isLeadActivitiesSchemaIssue(error) {
+  const message = String(error?.message ?? "").toLowerCase()
+  const details = String(error?.details ?? "").toLowerCase()
+  const code = String(error?.code ?? "").toUpperCase()
+  const combined = `${message} ${details}`
+
+  return (
+    combined.includes("lead_activities") &&
+    (combined.includes("does not exist") ||
+      combined.includes("schema cache") ||
+      combined.includes("could not find") ||
+      code === "PGRST205" ||
+      code === "42P01")
+  )
+}
+
+function isLeadActivitiesRlsIssue(error) {
+  const message = String(error?.message ?? "").toLowerCase()
+  const details = String(error?.details ?? "").toLowerCase()
+  return (
+    message.includes("row-level security") ||
+    details.includes("row-level security") ||
+    message.includes("permission denied")
+  )
+}
 
 async function safeInsertLeadActivity(supabase, row) {
+  if (leadActivitiesInsertDisabled) {
+    return
+  }
+
   try {
     const { error } = await supabase.from("lead_activities").insert([row])
 
     if (error) {
+      if (isLeadActivitiesSchemaIssue(error)) {
+        leadActivitiesInsertDisabled = true
+        if (!leadActivitiesInsertSchemaErrorLogged) {
+          leadActivitiesInsertSchemaErrorLogged = true
+          console.error("[Bryant Labs] lead_activities insert disabled (schema/migration issue)", {
+            error,
+            checks: [
+              "Confirm public.lead_activities table exists",
+              "Run supabase/lead_activities.sql migration in production",
+              "Confirm PostgREST schema cache is refreshed",
+              "Confirm table name is lead_activities",
+            ],
+          })
+        }
+        return
+      }
+
+      if (isLeadActivitiesRlsIssue(error)) {
+        console.error("[Bryant Labs] lead_activities insert blocked by RLS policy", {
+          error,
+          check: "Ensure insert policy for authenticated admin users exists on lead_activities.",
+        })
+        return
+      }
+
       console.warn("[Bryant Labs] lead_activities insert skipped:", error.message)
     }
   } catch (error) {
