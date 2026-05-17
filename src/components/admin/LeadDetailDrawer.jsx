@@ -37,6 +37,40 @@ function toDateInputValue(iso) {
   return `${y}-${m}-${day}`
 }
 
+function normalizeMoneyInput(value) {
+  if (value == null || value === "") {
+    return null
+  }
+
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function formatCurrency(amount) {
+  const parsed = Number(amount)
+  if (!Number.isFinite(parsed)) {
+    return "—"
+  }
+
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(parsed)
+}
+
+function buildPortalLink(token) {
+  if (!token) {
+    return ""
+  }
+
+  if (typeof window === "undefined" || !window.location?.origin) {
+    return `/portal/${token}`
+  }
+
+  return `${window.location.origin}/portal/${token}`
+}
+
 function Section({ eyebrow, title, description, children, className = "" }) {
   return (
     <section className={`rounded-3xl border border-white/[0.06] bg-white/[0.02] p-4 sm:p-5 ${className}`}>
@@ -69,6 +103,17 @@ function DetailField({ label, value, multiline = false }) {
       </dd>
     </div>
   )
+}
+
+function formatPlanningSessionLine(lead) {
+  const sessionName = String(lead?.selected_session_name ?? "").trim()
+  const sessionPrice = String(lead?.selected_session_price_label ?? "").trim()
+
+  if (sessionName && sessionPrice) {
+    return `${sessionName} (${sessionPrice})`
+  }
+
+  return sessionName || sessionPrice || "—"
 }
 
 function PhoneDetailField({ phone }) {
@@ -108,10 +153,14 @@ function LeadDetailDrawerPanel({
   onSaveNotes,
   onSendIntroLink,
   onSaveFollowUp,
+  onSavePortal,
+  onEnableClientPortal,
   updatingStatus,
   savingNotes,
   sendingIntroLink,
   savingFollowUp,
+  savingPortal,
+  enablingPortal,
 }) {
   const {
     items: activities,
@@ -130,6 +179,18 @@ function LeadDetailDrawerPanel({
   const [introLinkMessage, setIntroLinkMessage] = useState("")
   const [introLinkError, setIntroLinkError] = useState("")
   const [copiedEmail, setCopiedEmail] = useState(false)
+  const [portalEnabled, setPortalEnabled] = useState(Boolean(lead.portal_enabled))
+  const [portalToken, setPortalToken] = useState(lead.portal_token ?? "")
+  const [projectStatus, setProjectStatus] = useState(lead.project_status ?? "")
+  const [nextStep, setNextStep] = useState(lead.next_step ?? "")
+  const [paymentStatus, setPaymentStatus] = useState(lead.payment_status ?? "")
+  const [proposalAmountInput, setProposalAmountInput] = useState(
+    lead.proposal_amount == null ? "" : String(lead.proposal_amount),
+  )
+  const [proposalNotes, setProposalNotes] = useState(lead.proposal_notes ?? "")
+  const [portalMessage, setPortalMessage] = useState("")
+  const [portalError, setPortalError] = useState("")
+  const [copiedPortalLink, setCopiedPortalLink] = useState(false)
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -142,8 +203,30 @@ function LeadDetailDrawerPanel({
       setFollowUpError("")
       setIntroLinkMessage("")
       setIntroLinkError("")
+      setPortalEnabled(Boolean(lead.portal_enabled))
+      setPortalToken(lead.portal_token ?? "")
+      setProjectStatus(lead.project_status ?? "")
+      setNextStep(lead.next_step ?? "")
+      setPaymentStatus(lead.payment_status ?? "")
+      setProposalAmountInput(lead.proposal_amount == null ? "" : String(lead.proposal_amount))
+      setProposalNotes(lead.proposal_notes ?? "")
+      setPortalMessage("")
+      setPortalError("")
+      setCopiedPortalLink(false)
     })
-  }, [lead.id, lead.admin_notes, lead.next_follow_up_at, lead.follow_up_note])
+  }, [
+    lead.id,
+    lead.admin_notes,
+    lead.next_follow_up_at,
+    lead.follow_up_note,
+    lead.portal_enabled,
+    lead.portal_token,
+    lead.project_status,
+    lead.next_step,
+    lead.payment_status,
+    lead.proposal_amount,
+    lead.proposal_notes,
+  ])
 
   const handleCopyEmail = async () => {
     if (!lead.email) {
@@ -201,9 +284,59 @@ function LeadDetailDrawerPanel({
     }
   }
 
+  const handleSavePortal = async () => {
+    setPortalMessage("")
+    setPortalError("")
+
+    try {
+      await onSavePortal(lead, {
+        portalEnabled,
+        portalToken: portalToken.trim(),
+        projectStatus: projectStatus.trim(),
+        nextStep: nextStep.trim(),
+        paymentStatus: paymentStatus.trim(),
+        proposalAmount: normalizeMoneyInput(proposalAmountInput),
+        proposalNotes: proposalNotes.trim(),
+      })
+      setPortalMessage("Client portal details saved.")
+    } catch (saveError) {
+      setPortalError(saveError?.message ?? "We could not save portal details.")
+    }
+  }
+
+  const handleEnableClientPortal = async () => {
+    setPortalMessage("")
+    setPortalError("")
+
+    try {
+      const updatedLead = await onEnableClientPortal(lead)
+      setPortalEnabled(Boolean(updatedLead?.portal_enabled ?? true))
+      setPortalToken(updatedLead?.portal_token ?? "")
+      setPortalMessage("Client portal enabled.")
+    } catch (enableError) {
+      setPortalError(enableError?.message ?? "We could not enable the client portal.")
+    }
+  }
+
+  const handleCopyPortalLink = async () => {
+    const portalLink = buildPortalLink(portalToken)
+    if (!portalLink) {
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(portalLink)
+      setCopiedPortalLink(true)
+      window.setTimeout(() => setCopiedPortalLink(false), 1800)
+    } catch {
+      setPortalError("Could not copy the portal link.")
+    }
+  }
+
   const introLinkSentAt = lead.intro_link_sent_at
     ? dateFormatter.format(new Date(lead.intro_link_sent_at))
     : null
+  const portalLink = buildPortalLink(portalToken)
 
   const surfaceBadges = getLeadSurfaceBadges(lead)
   const nextAction = getLeadNextAction(lead)
@@ -422,6 +555,152 @@ function LeadDetailDrawerPanel({
             ) : null}
           </Section>
 
+          <Section
+            eyebrow="Client portal"
+            title="Portal access & visible fields"
+            description="Control client portal access and what the client can see."
+          >
+            <div className="rounded-2xl border border-white/10 bg-black/25 p-3">
+              <p className="text-xs uppercase tracking-[0.16em] text-white/45">Portal token</p>
+              <p className="mt-2 break-all font-mono text-xs text-white/80">
+                {portalToken || "Not generated yet"}
+              </p>
+              <p className="mt-2 text-[11px] text-white/45">
+                {portalEnabled
+                  ? "Portal is currently enabled for this lead."
+                  : "Portal is currently disabled for this lead."}
+              </p>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <Button
+                className="w-full sm:flex-1"
+                onClick={handleEnableClientPortal}
+                disabled={enablingPortal}
+              >
+                {enablingPortal ? "Enabling…" : "Enable client portal"}
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full sm:flex-1"
+                onClick={handleCopyPortalLink}
+                disabled={!portalEnabled || !portalToken}
+              >
+                {copiedPortalLink ? (
+                  <>
+                    <Check className="h-4 w-4" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    Copy portal link
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {portalLink ? (
+              <p className="mt-3 break-all text-xs text-cyan-100/85">{portalLink}</p>
+            ) : null}
+
+            <label className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-sm text-white/85">
+              <input
+                type="checkbox"
+                checked={portalEnabled}
+                onChange={(event) => setPortalEnabled(event.target.checked)}
+                className="h-4 w-4 rounded border-white/20 bg-black/20 accent-cyan-300"
+              />
+              Client portal enabled
+            </label>
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Portal token
+            </label>
+            <input
+              type="text"
+              value={portalToken}
+              onChange={(event) => setPortalToken(event.target.value)}
+              placeholder="Auto-generated secure token"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 font-mono text-xs text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+            />
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Project status
+            </label>
+            <input
+              type="text"
+              value={projectStatus}
+              onChange={(event) => setProjectStatus(event.target.value)}
+              placeholder="intake_received"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+            />
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Next step
+            </label>
+            <textarea
+              value={nextStep}
+              onChange={(event) => setNextStep(event.target.value)}
+              rows={3}
+              placeholder="e.g. Book intro call to finalize scope"
+              className="mt-2 w-full resize-none rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+            />
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Payment status
+            </label>
+            <input
+              type="text"
+              value={paymentStatus}
+              onChange={(event) => setPaymentStatus(event.target.value)}
+              placeholder="pending"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+            />
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Proposal amount (USD)
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={proposalAmountInput}
+              onChange={(event) => setProposalAmountInput(event.target.value)}
+              placeholder="12000"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+            />
+            <p className="mt-2 text-xs text-white/40">
+              Saved amount preview: {formatCurrency(normalizeMoneyInput(proposalAmountInput))}
+            </p>
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Proposal notes
+            </label>
+            <textarea
+              value={proposalNotes}
+              onChange={(event) => setProposalNotes(event.target.value)}
+              rows={4}
+              placeholder="Scope notes, assumptions, and estimate details visible to the client."
+              className="mt-2 w-full resize-none rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+            />
+
+            {portalMessage ? (
+              <p className="mt-3 text-sm text-emerald-100" role="status">
+                {portalMessage}
+              </p>
+            ) : null}
+            {portalError ? (
+              <p className="mt-3 text-sm text-rose-100" role="alert">
+                {portalError}
+              </p>
+            ) : null}
+
+            <Button className="mt-4 w-full" onClick={handleSavePortal} disabled={savingPortal}>
+              {savingPortal ? "Saving…" : "Save portal fields"}
+            </Button>
+          </Section>
+
           <Section eyebrow="Intake" title="Project details" description="What they submitted.">
             <dl className="space-y-5">
               <DetailField
@@ -436,7 +715,7 @@ function LeadDetailDrawerPanel({
               <PhoneDetailField phone={lead.phone} />
               <DetailField
                 label="Planning session"
-                value={`${lead.selected_session_name} (${lead.selected_session_price_label})`}
+                value={formatPlanningSessionLine(lead)}
               />
               <DetailField label="Platform" value={lead.platform_needed} />
               <DetailField label="Budget" value={lead.budget_range} />
@@ -526,10 +805,14 @@ export default function LeadDetailDrawer({
   onSaveNotes,
   onSendIntroLink,
   onSaveFollowUp,
+  onSavePortal,
+  onEnableClientPortal,
   updatingStatus = false,
   savingNotes = false,
   sendingIntroLink = false,
   savingFollowUp = false,
+  savingPortal = false,
+  enablingPortal = false,
 }) {
   useEffect(() => {
     if (!lead) {
@@ -561,10 +844,14 @@ export default function LeadDetailDrawer({
             onSaveNotes={onSaveNotes}
             onSendIntroLink={onSendIntroLink}
             onSaveFollowUp={onSaveFollowUp}
+            onSavePortal={onSavePortal}
+            onEnableClientPortal={onEnableClientPortal}
             updatingStatus={updatingStatus}
             savingNotes={savingNotes}
             sendingIntroLink={sendingIntroLink}
             savingFollowUp={savingFollowUp}
+            savingPortal={savingPortal}
+            enablingPortal={enablingPortal}
           />
         </div>
       ) : null}

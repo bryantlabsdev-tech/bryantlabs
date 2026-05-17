@@ -7,6 +7,7 @@ const ProtectedAdminRoute = lazy(() => import("./components/admin/ProtectedAdmin
 const AdminDashboardPage = lazy(() => import("./pages/admin/AdminDashboardPage"))
 const AdminLoginPage = lazy(() => import("./pages/admin/AdminLoginPage"))
 const ClientLoginPage = lazy(() => import("./pages/ClientLoginPage"))
+const ClientPortalPage = lazy(() => import("./pages/ClientPortalPage"))
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"))
 const TermsPage = lazy(() => import("./pages/TermsPage"))
 
@@ -24,6 +25,7 @@ export default function App() {
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="admin/login" element={<AdminLoginPage />} />
+          <Route path="portal/:token" element={<ClientPortalPage />} />
           <Route element={<ProtectedAdminRoute />}>
             <Route path="admin" element={<AdminDashboardPage />} />
           </Route>

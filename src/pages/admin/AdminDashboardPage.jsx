@@ -24,6 +24,21 @@ const dashboardTabs = [
   { id: "ops", label: "Ops" },
 ]
 
+function generatePortalToken(length = 32) {
+  const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+  const tokenLength = Math.max(24, Number(length) || 32)
+
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(tokenLength)
+    crypto.getRandomValues(bytes)
+    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("")
+  }
+
+  return Array.from({ length: tokenLength }, () =>
+    alphabet[Math.floor(Math.random() * alphabet.length)],
+  ).join("")
+}
+
 export default function AdminDashboardPage() {
   usePageMeta({
     title: "Admin Dashboard | Bryant Labs",
@@ -45,6 +60,7 @@ export default function AdminDashboardPage() {
     updateLeadNotes,
     markIntroLinkScheduled,
     updateFollowUp,
+    updateLeadPortal,
   } = useConsultationLeads()
   const {
     summary,
@@ -69,6 +85,8 @@ export default function AdminDashboardPage() {
   const [savingNotesLeadId, setSavingNotesLeadId] = useState(null)
   const [sendingIntroLinkLeadId, setSendingIntroLinkLeadId] = useState(null)
   const [savingFollowUpLeadId, setSavingFollowUpLeadId] = useState(null)
+  const [savingPortalLeadId, setSavingPortalLeadId] = useState(null)
+  const [enablingPortalLeadId, setEnablingPortalLeadId] = useState(null)
   const [statusError, setStatusError] = useState("")
   const [signingOut, setSigningOut] = useState(false)
   const [showResetAnalyticsConfirm, setShowResetAnalyticsConfirm] = useState(false)
@@ -165,6 +183,55 @@ export default function AdminDashboardPage() {
       void trackIntroLinkSent({ lead_id: lead.id }, session?.user)
     } finally {
       setSendingIntroLinkLeadId(null)
+    }
+  }
+
+  const handleSavePortal = async (lead, updates) => {
+    setSavingPortalLeadId(lead.id)
+
+    try {
+      const updatedLead = await updateLeadPortal(
+        lead.id,
+        {
+          portal_enabled: Boolean(updates.portalEnabled),
+          portal_token: updates.portalToken || null,
+          project_status: updates.projectStatus || null,
+          next_step: updates.nextStep || null,
+          proposal_amount: updates.proposalAmount,
+          proposal_notes: updates.proposalNotes || null,
+          payment_status: updates.paymentStatus || null,
+        },
+        "Client portal fields updated",
+      )
+
+      setSelectedLead((current) =>
+        current?.id === updatedLead.id ? updatedLead : current,
+      )
+    } finally {
+      setSavingPortalLeadId(null)
+    }
+  }
+
+  const handleEnableClientPortal = async (lead) => {
+    setEnablingPortalLeadId(lead.id)
+
+    try {
+      const updatedLead = await updateLeadPortal(
+        lead.id,
+        {
+          portal_enabled: true,
+          portal_token: lead.portal_token || generatePortalToken(),
+        },
+        "Client portal enabled",
+      )
+
+      setSelectedLead((current) =>
+        current?.id === updatedLead.id ? updatedLead : current,
+      )
+
+      return updatedLead
+    } finally {
+      setEnablingPortalLeadId(null)
     }
   }
 
@@ -369,10 +436,14 @@ export default function AdminDashboardPage() {
         onSaveNotes={handleSaveNotes}
         onSaveFollowUp={handleSaveFollowUp}
         onSendIntroLink={handleSendIntroLink}
+        onSavePortal={handleSavePortal}
+        onEnableClientPortal={handleEnableClientPortal}
         updatingStatus={updatingLeadId === selectedLead?.id}
         savingNotes={savingNotesLeadId === selectedLead?.id}
         savingFollowUp={savingFollowUpLeadId === selectedLead?.id}
         sendingIntroLink={sendingIntroLinkLeadId === selectedLead?.id}
+        savingPortal={savingPortalLeadId === selectedLead?.id}
+        enablingPortal={enablingPortalLeadId === selectedLead?.id}
       />
 
       <ConfirmDialog

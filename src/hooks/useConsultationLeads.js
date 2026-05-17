@@ -5,6 +5,7 @@ import { getSupabaseClient } from "../lib/supabaseClient"
 const PAGE_SIZE = 25
 let leadActivitiesInsertDisabled = false
 let leadActivitiesInsertSchemaErrorLogged = false
+let leadColumnMismatchLogged = false
 
 function isLeadActivitiesSchemaIssue(error) {
   const message = String(error?.message ?? "").toLowerCase()
@@ -29,6 +30,85 @@ function isLeadActivitiesRlsIssue(error) {
     message.includes("row-level security") ||
     details.includes("row-level security") ||
     message.includes("permission denied")
+  )
+}
+
+function extractMissingColumn(error) {
+  const message = String(error?.message ?? "")
+  let match = message.match(/Could not find the '([^']+)' column/i)
+  if (match?.[1]) {
+    return match[1]
+  }
+
+  match = message.match(/column "([^"]+)"/i)
+  if (match?.[1]) {
+    return match[1]
+  }
+
+  return ""
+}
+
+function isMissingColumnError(error) {
+  const message = String(error?.message ?? "").toLowerCase()
+  const code = String(error?.code ?? "").toUpperCase()
+  return (
+    message.includes("could not find") ||
+    message.includes("column") ||
+    code === "PGRST204" ||
+    code === "42703"
+  )
+}
+
+function logLeadColumnMismatch(error, column, attemptedColumns) {
+  if (leadColumnMismatchLogged) {
+    return
+  }
+
+  leadColumnMismatchLogged = true
+  console.error("[Bryant Labs] consultation_leads column mismatch detected", {
+    error,
+    missingColumn: column || "unknown",
+    attemptedColumns,
+    checks: [
+      "Run supabase/consultation_leads_admin_tracking_safety_migration.sql in production",
+      "Ensure follow-up + intro-link migrations are applied",
+      "Refresh PostgREST schema cache after migrations",
+    ],
+  })
+}
+
+async function updateLeadWithSchemaFallback(supabase, leadId, updatePayload) {
+  const payload = { ...updatePayload }
+
+  while (Object.keys(payload).length > 0) {
+    const { data, error } = await supabase
+      .from("consultation_leads")
+      .update(payload)
+      .eq("id", leadId)
+      .select("*")
+      .single()
+
+    if (!error) {
+      return data
+    }
+
+    if (!isMissingColumnError(error)) {
+      throw error
+    }
+
+    const missingColumn = extractMissingColumn(error)
+    logLeadColumnMismatch(error, missingColumn, Object.keys(payload))
+
+    if (!missingColumn || !(missingColumn in payload)) {
+      throw error
+    }
+
+    // Keep the operation alive even when production schema lags migrations.
+    delete payload[missingColumn]
+  }
+
+  throw new Error(
+    "Lead update skipped because required CRM columns are missing in consultation_leads.",
   )
 }
 
@@ -89,6 +169,12 @@ function appendUniqueLeads(existing, batch) {
   }
 
   return merged
+}
+
+function removeUndefinedValues(payload) {
+  return Object.fromEntries(
+    Object.entries(payload).filter(([, value]) => value !== undefined),
+  )
 }
 
 export function useConsultationLeads() {
@@ -210,20 +296,11 @@ export function useConsultationLeads() {
     const supabase = getSupabaseClient()
     const now = new Date().toISOString()
 
-    const { data, error: updateError } = await supabase
-      .from("consultation_leads")
-      .update({
-        status,
-        last_contacted_at: now,
-        updated_at: now,
-      })
-      .eq("id", leadId)
-      .select("*")
-      .single()
-
-    if (updateError) {
-      throw updateError
-    }
+    const data = await updateLeadWithSchemaFallback(supabase, leadId, {
+      status,
+      last_contacted_at: now,
+      updated_at: now,
+    })
 
     await safeInsertLeadActivity(supabase, {
       lead_id: leadId,
@@ -241,20 +318,11 @@ export function useConsultationLeads() {
     const supabase = getSupabaseClient()
     const now = new Date().toISOString()
 
-    const { data, error: updateError } = await supabase
-      .from("consultation_leads")
-      .update({
-        admin_notes: adminNotes,
-        last_contacted_at: now,
-        updated_at: now,
-      })
-      .eq("id", leadId)
-      .select("*")
-      .single()
-
-    if (updateError) {
-      throw updateError
-    }
+    const data = await updateLeadWithSchemaFallback(supabase, leadId, {
+      admin_notes: adminNotes,
+      last_contacted_at: now,
+      updated_at: now,
+    })
 
     await safeInsertLeadActivity(supabase, {
       lead_id: leadId,
@@ -272,21 +340,12 @@ export function useConsultationLeads() {
     const supabase = getSupabaseClient()
     const now = new Date().toISOString()
 
-    const { data, error: updateError } = await supabase
-      .from("consultation_leads")
-      .update({
-        status: "intro_scheduled",
-        intro_link_sent_at: now,
-        last_contacted_at: now,
-        updated_at: now,
-      })
-      .eq("id", leadId)
-      .select("*")
-      .single()
-
-    if (updateError) {
-      throw updateError
-    }
+    const data = await updateLeadWithSchemaFallback(supabase, leadId, {
+      status: "intro_scheduled",
+      intro_link_sent_at: now,
+      last_contacted_at: now,
+      updated_at: now,
+    })
 
     await safeInsertLeadActivity(supabase, {
       lead_id: leadId,
@@ -313,21 +372,12 @@ export function useConsultationLeads() {
 
     const trimmedNote = String(followUpNote ?? "").trim() || null
 
-    const { data, error: updateError } = await supabase
-      .from("consultation_leads")
-      .update({
-        next_follow_up_at: nextFollowUpAt,
-        follow_up_note: trimmedNote,
-        last_contacted_at: now,
-        updated_at: now,
-      })
-      .eq("id", leadId)
-      .select("*")
-      .single()
-
-    if (updateError) {
-      throw updateError
-    }
+    const data = await updateLeadWithSchemaFallback(supabase, leadId, {
+      next_follow_up_at: nextFollowUpAt,
+      follow_up_note: trimmedNote,
+      last_contacted_at: now,
+      updated_at: now,
+    })
 
     const summary = nextFollowUpAt
       ? `Follow-up scheduled for ${new Intl.DateTimeFormat(undefined, {
@@ -347,6 +397,30 @@ export function useConsultationLeads() {
     return data
   }, [])
 
+  const updateLeadPortal = useCallback(async (leadId, updates, activitySummary) => {
+    const supabase = getSupabaseClient()
+    const now = new Date().toISOString()
+    const payload = removeUndefinedValues({
+      ...updates,
+      updated_at: now,
+    })
+
+    const data = await updateLeadWithSchemaFallback(supabase, leadId, payload)
+
+    if (activitySummary) {
+      await safeInsertLeadActivity(supabase, {
+        lead_id: leadId,
+        event_type: "portal_updated",
+        summary: activitySummary,
+        metadata: {},
+      })
+    }
+
+    setLeads((current) => replaceLead(current, data))
+
+    return data
+  }, [])
+
   return {
     leads,
     loading,
@@ -359,5 +433,6 @@ export function useConsultationLeads() {
     updateLeadNotes,
     markIntroLinkScheduled,
     updateFollowUp,
+    updateLeadPortal,
   }
 }
