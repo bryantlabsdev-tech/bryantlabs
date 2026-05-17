@@ -1,5 +1,10 @@
 export function getServerAdminEmail() {
-  return String(process.env.ADMIN_EMAIL ?? "")
+  return String(
+    process.env.ADMIN_EMAIL ??
+      process.env.APPROVED_ADMIN_EMAIL ??
+      process.env.VITE_ADMIN_EMAIL ??
+      "",
+  )
     .trim()
     .toLowerCase()
 }
