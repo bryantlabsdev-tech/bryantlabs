@@ -39,6 +39,14 @@ function generatePortalToken(length = 32) {
   ).join("")
 }
 
+function toNumericOrNull(value) {
+  if (value == null || value === "") {
+    return null
+  }
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
 export default function AdminDashboardPage() {
   usePageMeta({
     title: "Admin Dashboard | Bryant Labs",
@@ -190,6 +198,14 @@ export default function AdminDashboardPage() {
     setSavingPortalLeadId(lead.id)
 
     try {
+      const totalProjectAmount = toNumericOrNull(updates.totalProjectAmount)
+      const depositPercent = toNumericOrNull(updates.depositPercent) ?? 25
+      const amountPaid = toNumericOrNull(updates.amountPaid) ?? 0
+      const depositAmount =
+        totalProjectAmount == null
+          ? null
+          : Number(((totalProjectAmount * depositPercent) / 100).toFixed(2))
+
       const updatedLead = await updateLeadPortal(
         lead.id,
         {
@@ -197,9 +213,15 @@ export default function AdminDashboardPage() {
           portal_token: updates.portalToken || null,
           project_status: updates.projectStatus || null,
           next_step: updates.nextStep || null,
-          proposal_amount: updates.proposalAmount,
-          proposal_notes: updates.proposalNotes || null,
           payment_status: updates.paymentStatus || null,
+          total_project_amount: totalProjectAmount,
+          deposit_percent: depositPercent,
+          deposit_amount: depositAmount,
+          amount_paid: amountPaid,
+          current_milestone: updates.currentMilestone || null,
+          milestone_payment_status: updates.milestonePaymentStatus || null,
+          milestone_notes: updates.milestoneNotes || null,
+          milestones: updates.milestones ?? [],
         },
         "Client portal fields updated",
       )

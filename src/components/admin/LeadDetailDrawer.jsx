@@ -19,6 +19,58 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 })
 
+const PORTAL_PROJECT_STATUS_OPTIONS = [
+  { value: "intake_received", label: "Intake Received" },
+  { value: "in_review", label: "In Review" },
+  { value: "proposal_sent", label: "Proposal Sent" },
+  { value: "active_build", label: "Active Build" },
+  { value: "awaiting_approval", label: "Awaiting Approval" },
+  { value: "completed", label: "Completed" },
+]
+
+const PORTAL_PAYMENT_STATUS_OPTIONS = [
+  { value: "pending", label: "Pending" },
+  { value: "invoice_sent", label: "Invoice Sent" },
+  { value: "deposit_paid", label: "Deposit Paid" },
+  { value: "paid_in_full", label: "Paid in Full" },
+  { value: "overdue", label: "Overdue" },
+]
+
+const PORTAL_MILESTONE_STATUS_OPTIONS = [
+  { value: "pending", label: "Pending" },
+  { value: "due", label: "Due" },
+  { value: "paid", label: "Paid" },
+  { value: "completed", label: "Completed" },
+]
+
+const DEFAULT_MILESTONE = {
+  title: "",
+  description: "",
+  amount: "",
+  status: "pending",
+}
+
+function toNumericOrNull(value) {
+  if (value == null || value === "") {
+    return null
+  }
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function normalizeMilestoneList(value) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value.map((entry) => ({
+    title: String(entry?.title ?? "").trim(),
+    description: String(entry?.description ?? "").trim(),
+    amount: entry?.amount == null ? "" : String(entry.amount),
+    status: String(entry?.status ?? "pending").trim() || "pending",
+  }))
+}
+
 function toDateInputValue(iso) {
   if (!iso) {
     return ""
@@ -181,13 +233,24 @@ function LeadDetailDrawerPanel({
   const [copiedEmail, setCopiedEmail] = useState(false)
   const [portalEnabled, setPortalEnabled] = useState(Boolean(lead.portal_enabled))
   const [portalToken, setPortalToken] = useState(lead.portal_token ?? "")
-  const [projectStatus, setProjectStatus] = useState(lead.project_status ?? "")
+  const [projectStatus, setProjectStatus] = useState(lead.project_status ?? "intake_received")
   const [nextStep, setNextStep] = useState(lead.next_step ?? "")
-  const [paymentStatus, setPaymentStatus] = useState(lead.payment_status ?? "")
-  const [proposalAmountInput, setProposalAmountInput] = useState(
-    lead.proposal_amount == null ? "" : String(lead.proposal_amount),
+  const [paymentStatus, setPaymentStatus] = useState(lead.payment_status ?? "pending")
+  const [totalProjectAmountInput, setTotalProjectAmountInput] = useState(
+    lead.total_project_amount == null ? "" : String(lead.total_project_amount),
   )
-  const [proposalNotes, setProposalNotes] = useState(lead.proposal_notes ?? "")
+  const [depositPercentInput, setDepositPercentInput] = useState(
+    lead.deposit_percent == null ? "25" : String(lead.deposit_percent),
+  )
+  const [amountPaidInput, setAmountPaidInput] = useState(
+    lead.amount_paid == null ? "0" : String(lead.amount_paid),
+  )
+  const [currentMilestone, setCurrentMilestone] = useState(lead.current_milestone ?? "")
+  const [milestonePaymentStatus, setMilestonePaymentStatus] = useState(
+    lead.milestone_payment_status ?? "pending",
+  )
+  const [milestoneNotes, setMilestoneNotes] = useState(lead.milestone_notes ?? "")
+  const [milestones, setMilestones] = useState(normalizeMilestoneList(lead.milestones))
   const [portalMessage, setPortalMessage] = useState("")
   const [portalError, setPortalError] = useState("")
   const [copiedPortalLink, setCopiedPortalLink] = useState(false)
@@ -205,11 +268,18 @@ function LeadDetailDrawerPanel({
       setIntroLinkError("")
       setPortalEnabled(Boolean(lead.portal_enabled))
       setPortalToken(lead.portal_token ?? "")
-      setProjectStatus(lead.project_status ?? "")
+      setProjectStatus(lead.project_status ?? "intake_received")
       setNextStep(lead.next_step ?? "")
-      setPaymentStatus(lead.payment_status ?? "")
-      setProposalAmountInput(lead.proposal_amount == null ? "" : String(lead.proposal_amount))
-      setProposalNotes(lead.proposal_notes ?? "")
+      setPaymentStatus(lead.payment_status ?? "pending")
+      setTotalProjectAmountInput(
+        lead.total_project_amount == null ? "" : String(lead.total_project_amount),
+      )
+      setDepositPercentInput(lead.deposit_percent == null ? "25" : String(lead.deposit_percent))
+      setAmountPaidInput(lead.amount_paid == null ? "0" : String(lead.amount_paid))
+      setCurrentMilestone(lead.current_milestone ?? "")
+      setMilestonePaymentStatus(lead.milestone_payment_status ?? "pending")
+      setMilestoneNotes(lead.milestone_notes ?? "")
+      setMilestones(normalizeMilestoneList(lead.milestones))
       setPortalMessage("")
       setPortalError("")
       setCopiedPortalLink(false)
@@ -224,8 +294,13 @@ function LeadDetailDrawerPanel({
     lead.project_status,
     lead.next_step,
     lead.payment_status,
-    lead.proposal_amount,
-    lead.proposal_notes,
+    lead.total_project_amount,
+    lead.deposit_percent,
+    lead.amount_paid,
+    lead.current_milestone,
+    lead.milestone_payment_status,
+    lead.milestone_notes,
+    lead.milestones,
   ])
 
   const handleCopyEmail = async () => {
@@ -289,14 +364,28 @@ function LeadDetailDrawerPanel({
     setPortalError("")
 
     try {
+      const normalizedMilestones = milestones
+        .map((entry) => ({
+          title: String(entry.title ?? "").trim(),
+          description: String(entry.description ?? "").trim(),
+          amount: toNumericOrNull(entry.amount) ?? 0,
+          status: String(entry.status ?? "pending").trim() || "pending",
+        }))
+        .filter((entry) => entry.title || entry.description || entry.amount > 0)
+
       await onSavePortal(lead, {
         portalEnabled,
         portalToken: portalToken.trim(),
-        projectStatus: projectStatus.trim(),
+        projectStatus,
         nextStep: nextStep.trim(),
-        paymentStatus: paymentStatus.trim(),
-        proposalAmount: normalizeMoneyInput(proposalAmountInput),
-        proposalNotes: proposalNotes.trim(),
+        paymentStatus,
+        totalProjectAmount: normalizeMoneyInput(totalProjectAmountInput),
+        depositPercent: normalizeMoneyInput(depositPercentInput),
+        amountPaid: normalizeMoneyInput(amountPaidInput),
+        currentMilestone: currentMilestone.trim(),
+        milestonePaymentStatus,
+        milestoneNotes: milestoneNotes.trim(),
+        milestones: normalizedMilestones,
       })
       setPortalMessage("Client portal details saved.")
     } catch (saveError) {
@@ -337,6 +426,30 @@ function LeadDetailDrawerPanel({
     ? dateFormatter.format(new Date(lead.intro_link_sent_at))
     : null
   const portalLink = buildPortalLink(portalToken)
+  const totalProjectAmount = normalizeMoneyInput(totalProjectAmountInput) ?? 0
+  const depositPercent = normalizeMoneyInput(depositPercentInput) ?? 25
+  const amountPaid = normalizeMoneyInput(amountPaidInput) ?? 0
+  const depositAmount = totalProjectAmount > 0 ? (totalProjectAmount * depositPercent) / 100 : 0
+  const remainingBalance = Math.max(totalProjectAmount - amountPaid, 0)
+  const nextMilestoneDue = milestones.find((entry) =>
+    ["pending", "due"].includes(String(entry.status ?? "").toLowerCase()),
+  )
+
+  const updateMilestoneRow = (index, key, value) => {
+    setMilestones((current) =>
+      current.map((entry, rowIndex) =>
+        rowIndex === index ? { ...entry, [key]: value } : entry,
+      ),
+    )
+  }
+
+  const addMilestoneRow = () => {
+    setMilestones((current) => [...current, { ...DEFAULT_MILESTONE }])
+  }
+
+  const removeMilestoneRow = (index) => {
+    setMilestones((current) => current.filter((_, rowIndex) => rowIndex !== index))
+  }
 
   const surfaceBadges = getLeadSurfaceBadges(lead)
   const nextAction = getLeadNextAction(lead)
@@ -628,13 +741,17 @@ function LeadDetailDrawerPanel({
             <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
               Project status
             </label>
-            <input
-              type="text"
+            <select
               value={projectStatus}
               onChange={(event) => setProjectStatus(event.target.value)}
-              placeholder="intake_received"
-              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
-            />
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition focus:border-indigo-400/50"
+            >
+              {PORTAL_PROJECT_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value} className="bg-elevated text-white">
+                  {option.label}
+                </option>
+              ))}
+            </select>
 
             <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
               Next step
@@ -648,42 +765,189 @@ function LeadDetailDrawerPanel({
             />
 
             <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
-              Payment status
+              Project investment (total)
             </label>
             <input
-              type="text"
-              value={paymentStatus}
-              onChange={(event) => setPaymentStatus(event.target.value)}
-              placeholder="pending"
+              type="number"
+              min="0"
+              step="0.01"
+              value={totalProjectAmountInput}
+              onChange={(event) => setTotalProjectAmountInput(event.target.value)}
+              placeholder="25000"
               className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
             />
 
             <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
-              Proposal amount (USD)
+              Start deposit percent
             </label>
             <input
               type="number"
               min="0"
               step="1"
-              value={proposalAmountInput}
-              onChange={(event) => setProposalAmountInput(event.target.value)}
-              placeholder="12000"
+              value={depositPercentInput}
+              onChange={(event) => setDepositPercentInput(event.target.value)}
+              placeholder="25"
               className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
             />
-            <p className="mt-2 text-xs text-white/40">
-              Saved amount preview: {formatCurrency(normalizeMoneyInput(proposalAmountInput))}
-            </p>
+
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <div className="rounded-2xl border border-white/10 bg-black/25 p-3">
+                <p className="text-[10px] uppercase tracking-[0.16em] text-white/45">Required deposit</p>
+                <p className="mt-2 text-sm font-semibold text-white">{formatCurrency(depositAmount)}</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-black/25 p-3">
+                <p className="text-[10px] uppercase tracking-[0.16em] text-white/45">Remaining balance</p>
+                <p className="mt-2 text-sm font-semibold text-white">{formatCurrency(remainingBalance)}</p>
+              </div>
+            </div>
 
             <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
-              Proposal notes
+              Amount paid
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={amountPaidInput}
+              onChange={(event) => setAmountPaidInput(event.target.value)}
+              placeholder="0"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+            />
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Current milestone
+            </label>
+            <input
+              type="text"
+              value={currentMilestone}
+              onChange={(event) => setCurrentMilestone(event.target.value)}
+              placeholder="Design handoff"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+            />
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Milestone payment status
+            </label>
+            <select
+              value={milestonePaymentStatus}
+              onChange={(event) => setMilestonePaymentStatus(event.target.value)}
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition focus:border-indigo-400/50"
+            >
+              {PORTAL_MILESTONE_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value} className="bg-elevated text-white">
+                  {option.label}
+                </option>
+              ))}
+            </select>
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Payment status
+            </label>
+            <select
+              value={paymentStatus}
+              onChange={(event) => setPaymentStatus(event.target.value)}
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition focus:border-indigo-400/50"
+            >
+              {PORTAL_PAYMENT_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value} className="bg-elevated text-white">
+                  {option.label}
+                </option>
+              ))}
+            </select>
+
+            <label className="mt-4 block text-xs font-medium uppercase tracking-[0.18em] text-muted">
+              Milestone notes
             </label>
             <textarea
-              value={proposalNotes}
-              onChange={(event) => setProposalNotes(event.target.value)}
+              value={milestoneNotes}
+              onChange={(event) => setMilestoneNotes(event.target.value)}
               rows={4}
-              placeholder="Scope notes, assumptions, and estimate details visible to the client."
+              placeholder="Delivery phase context, dependencies, and payment notes."
               className="mt-2 w-full resize-none rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
             />
+
+            <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-medium uppercase tracking-[0.16em] text-white/55">
+                  Milestone payments
+                </p>
+                <Button variant="secondary" className="px-3 py-2 text-xs" onClick={addMilestoneRow}>
+                  Add milestone
+                </Button>
+              </div>
+              <div className="mt-3 space-y-3">
+                {milestones.length === 0 ? (
+                  <p className="text-xs text-white/45">
+                    No milestones yet. Add at least one milestone payment stage.
+                  </p>
+                ) : (
+                  milestones.map((milestone, index) => (
+                    <div key={`${milestone.title}-${index}`} className="rounded-2xl border border-white/10 p-3">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={milestone.title}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "title", event.target.value)
+                          }
+                          placeholder="Milestone title"
+                          className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+                        />
+                        <select
+                          value={milestone.status}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "status", event.target.value)
+                          }
+                          className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400/50"
+                        >
+                          {PORTAL_MILESTONE_STATUS_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value} className="bg-elevated text-white">
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <textarea
+                        value={milestone.description}
+                        onChange={(event) =>
+                          updateMilestoneRow(index, "description", event.target.value)
+                        }
+                        rows={2}
+                        placeholder="Milestone description"
+                        className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+                      />
+                      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={milestone.amount}
+                          onChange={(event) =>
+                            updateMilestoneRow(index, "amount", event.target.value)
+                          }
+                          placeholder="Milestone amount"
+                          className="min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-indigo-400/50"
+                        />
+                        <Button
+                          variant="secondary"
+                          className="w-full px-3 py-2 text-xs sm:w-auto"
+                          onClick={() => removeMilestoneRow(index)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {nextMilestoneDue ? (
+              <p className="mt-3 text-xs text-cyan-100/80">
+                Next payment due: {nextMilestoneDue.title || "Milestone"} (
+                {formatCurrency(normalizeMoneyInput(nextMilestoneDue.amount))})
+              </p>
+            ) : null}
 
             {portalMessage ? (
               <p className="mt-3 text-sm text-emerald-100" role="status">

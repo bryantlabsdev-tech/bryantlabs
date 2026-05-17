@@ -114,15 +114,24 @@ function formatMaybe(value, fallback) {
   return text || fallback
 }
 
+function humanizeToken(value) {
+  return String(value ?? "")
+    .trim()
+    .split("_")
+    .join(" ")
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+}
+
 function contextualEmpty(field) {
   const copy = {
     next_step: "Next actions will appear once onboarding is complete.",
-    proposal_amount: "Proposal currently being prepared.",
-    proposal_notes: "Proposal details will be published after scope alignment.",
+    total_project_amount: "Project investment is being finalized.",
+    milestone_notes: "Milestone notes will be published after scope alignment.",
     desired_timeline: "Timeline will be finalized after the strategy session.",
     project_summary: "Intake summary is being prepared for this workspace.",
     budget_range: "Budget guidance will be confirmed during planning.",
     platform_needed: "Platform recommendations will appear after technical review.",
+    current_milestone: "Current delivery phase will appear after onboarding.",
   }
 
   return copy[field] || "This section will be updated as your project progresses."
@@ -131,7 +140,7 @@ function contextualEmpty(field) {
 function formatCurrency(value) {
   const amount = Number(value)
   if (!Number.isFinite(amount)) {
-    return contextualEmpty("proposal_amount")
+    return contextualEmpty("total_project_amount")
   }
 
   return new Intl.NumberFormat(undefined, {
@@ -139,6 +148,19 @@ function formatCurrency(value) {
     currency: "USD",
     maximumFractionDigits: 0,
   }).format(amount)
+}
+
+function normalizeMilestones(value) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value.map((entry) => ({
+    title: String(entry?.title ?? "").trim(),
+    description: String(entry?.description ?? "").trim(),
+    amount: Number(entry?.amount ?? 0),
+    status: String(entry?.status ?? "pending").trim() || "pending",
+  }))
 }
 
 function getStatusMeta(projectStatus, leadStatus) {
@@ -307,9 +329,25 @@ export default function ClientPortalPage() {
 
   const statusMeta = getStatusMeta(lead?.project_status, lead?.status)
   const timelineStep = getTimelineStepFromStatus(lead?.project_status, lead?.status)
-  const statusValue = formatMaybe(lead?.project_status, statusMeta.label)
+  const statusValue = statusMeta.label
   const nextStep = formatMaybe(lead?.next_step, contextualEmpty("next_step"))
   const intakeSummary = formatMaybe(lead?.project_summary, contextualEmpty("project_summary"))
+  const milestones = normalizeMilestones(lead?.milestones)
+  const totalProjectAmount = Number(lead?.total_project_amount ?? 0)
+  const depositPercent = Number(lead?.deposit_percent ?? 25) || 25
+  const amountPaid = Number(lead?.amount_paid ?? 0) || 0
+  const depositAmount =
+    Number(lead?.deposit_amount ?? NaN) || (totalProjectAmount > 0 ? (totalProjectAmount * depositPercent) / 100 : 0)
+  const remainingBalance = Math.max(totalProjectAmount - amountPaid, 0)
+  const currentMilestone = formatMaybe(lead?.current_milestone, contextualEmpty("current_milestone"))
+  const milestonePaymentStatus = formatMaybe(
+    humanizeToken(lead?.milestone_payment_status),
+    "Pending",
+  )
+  const milestoneNotes = formatMaybe(lead?.milestone_notes, contextualEmpty("milestone_notes"))
+  const nextMilestonePayment = milestones.find((entry) =>
+    ["pending", "due"].includes(entry.status.toLowerCase()),
+  )
   const bookingNeeded =
     !["intro_scheduled", "proposal_sent", "closed_won"].includes(normalizeLeadStatus(lead?.status))
 
@@ -424,30 +462,74 @@ export default function ClientPortalPage() {
 
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           <SurfaceCard delay={0.17}>
-            <p className="text-xs uppercase tracking-[0.18em] text-white/45">Proposal amount</p>
-            <p className="mt-3 text-3xl font-semibold text-white">{formatCurrency(lead.proposal_amount)}</p>
+            <p className="text-xs uppercase tracking-[0.18em] text-white/45">Project investment</p>
+            <p className="mt-3 text-3xl font-semibold text-white">{formatCurrency(totalProjectAmount)}</p>
             <p className="mt-3 text-xs text-white/50">
-              The estimate shown reflects the currently scoped engagement.
+              Milestone payments are tracked against this engagement total.
             </p>
           </SurfaceCard>
 
           <SurfaceCard delay={0.21}>
-            <p className="text-xs uppercase tracking-[0.18em] text-white/45">Payment status</p>
-            <p className="mt-3 text-2xl font-semibold text-white">
-              {formatMaybe(lead.payment_status, "Pending")}
+            <p className="text-xs uppercase tracking-[0.18em] text-white/45">Start deposit</p>
+            <p className="mt-3 text-2xl font-semibold text-white">{formatCurrency(depositAmount)}</p>
+            <p className="mt-1 text-xs text-white/55">
+              {depositPercent}% deposit required to begin delivery.
             </p>
-            <p className="mt-3 text-xs text-white/50">
-              Billing updates are coordinated within your active project workflow.
-            </p>
+            <p className="mt-4 text-xs uppercase tracking-[0.18em] text-white/45">Amount paid</p>
+            <p className="mt-2 text-lg font-semibold text-white">{formatCurrency(amountPaid)}</p>
+            <p className="mt-4 text-xs uppercase tracking-[0.18em] text-white/45">Remaining balance</p>
+            <p className="mt-2 text-lg font-semibold text-white">{formatCurrency(remainingBalance)}</p>
           </SurfaceCard>
 
           <SurfaceCard delay={0.25}>
-            <p className="text-xs uppercase tracking-[0.18em] text-white/45">Proposal notes</p>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-white/80">
-              {formatMaybe(lead.proposal_notes, contextualEmpty("proposal_notes"))}
-            </p>
+            <p className="text-xs uppercase tracking-[0.18em] text-white/45">Delivery phase</p>
+            <p className="mt-3 text-xl font-semibold text-white">{currentMilestone}</p>
+            <p className="mt-4 text-xs uppercase tracking-[0.18em] text-white/45">Milestone payments</p>
+            <p className="mt-2 text-sm text-white/85">{milestonePaymentStatus}</p>
+            {nextMilestonePayment ? (
+              <p className="mt-3 text-xs text-cyan-100/85">
+                Next payment due: {nextMilestonePayment.title || "Milestone"} (
+                {formatCurrency(nextMilestonePayment.amount)})
+              </p>
+            ) : (
+              <p className="mt-3 text-xs text-white/55">
+                Next payment due will appear once milestone billing is scheduled.
+              </p>
+            )}
           </SurfaceCard>
         </div>
+
+        <SurfaceCard delay={0.27} className="mt-4">
+          <p className="text-xs uppercase tracking-[0.18em] text-white/45">Milestone notes</p>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-white/80">
+            {milestoneNotes}
+          </p>
+          <p className="mt-4 text-xs uppercase tracking-[0.18em] text-white/45">
+            Milestone progress
+          </p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {milestones.length === 0 ? (
+              <p className="text-sm text-white/60">
+                Milestone schedule will appear once delivery phases are finalized.
+              </p>
+            ) : (
+              milestones.map((milestone, index) => (
+                <div key={`${milestone.title}-${index}`} className="rounded-2xl border border-white/10 bg-black/20 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-medium text-white">{milestone.title || `Milestone ${index + 1}`}</p>
+                    <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] text-white/70">
+                      {humanizeToken(milestone.status)}
+                    </span>
+                  </div>
+                  {milestone.description ? (
+                    <p className="mt-2 text-xs leading-relaxed text-white/65">{milestone.description}</p>
+                  ) : null}
+                  <p className="mt-2 text-xs text-cyan-100/80">{formatCurrency(milestone.amount)}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </SurfaceCard>
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <SurfaceCard delay={0.29}>
