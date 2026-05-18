@@ -7,7 +7,6 @@ import { logAppError } from "./_lib/logError.js"
 const smtpHost = "mail.privateemail.com"
 const smtpPort = 587
 const emailSubject = "Your BryantLabs Client Portal Access"
-const portalBaseUrl = "https://bryantlabs.dev"
 const isDevelopment = process.env.NODE_ENV !== "production"
 
 function serializeError(error) {
@@ -94,6 +93,34 @@ function generatePortalToken(length = 32) {
   const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
   const bytes = crypto.randomBytes(length)
   return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("")
+}
+
+function normalizeBaseUrl(value) {
+  const raw = String(value ?? "").trim()
+  if (!raw) {
+    return ""
+  }
+
+  return raw.replace(/\/+$/, "")
+}
+
+function inferBaseUrlFromRequest(req) {
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").trim()
+  if (!host) {
+    return ""
+  }
+  const proto = String(req.headers["x-forwarded-proto"] || "https").trim() || "https"
+  return normalizeBaseUrl(`${proto}://${host}`)
+}
+
+function getPortalBaseUrl(req) {
+  return (
+    normalizeBaseUrl(process.env.APP_PUBLIC_URL) ||
+    normalizeBaseUrl(process.env.CLIENT_PORTAL_BASE_URL) ||
+    normalizeBaseUrl(process.env.BRYANTLABS_BASE_URL) ||
+    inferBaseUrlFromRequest(req) ||
+    "https://bryantlabs.dev"
+  )
 }
 
 function buildPortalEmailText({ fullName, portalUrl }) {
@@ -257,6 +284,7 @@ export default async function handler(req, res) {
       }
     }
 
+    const portalBaseUrl = getPortalBaseUrl(req)
     const portalUrl = `${portalBaseUrl}/portal/${token}`
 
     const transport = createSmtpTransport()

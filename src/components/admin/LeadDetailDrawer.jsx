@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion"
 import { Calendar, Check, Copy, Mail, Phone, Shield, X } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useLeadActivities } from "../../hooks/useLeadActivities"
 import {
   DEPOSIT_STATUS_VALUES,
@@ -144,6 +144,46 @@ function buildPortalLink(token) {
   return `${window.location.origin}/portal/${token}`
 }
 
+function buildNotesSnapshot(notes) {
+  return JSON.stringify({ notes })
+}
+
+function buildFollowUpSnapshot(followUpDate, followUpNote) {
+  return JSON.stringify({ followUpDate, followUpNote })
+}
+
+function buildPortalSnapshot({
+  portalEnabled,
+  portalToken,
+  projectStatus,
+  nextStep,
+  paymentStatus,
+  totalProjectAmountInput,
+  depositPercentInput,
+  depositStatus,
+  depositPaidAt,
+  amountPaid,
+  milestonePaymentStatus,
+  milestoneNotes,
+  milestones,
+}) {
+  return JSON.stringify({
+    portalEnabled,
+    portalToken,
+    projectStatus,
+    nextStep,
+    paymentStatus,
+    totalProjectAmountInput,
+    depositPercentInput,
+    depositStatus,
+    depositPaidAt,
+    amountPaid,
+    milestonePaymentStatus,
+    milestoneNotes,
+    milestones,
+  })
+}
+
 function SectionCard({ title, subtitle, children, className = "" }) {
   return (
     <section
@@ -254,7 +294,12 @@ function LeadCommandCenter({
   const [portalError, setPortalError] = useState("")
   const [copiedEmail, setCopiedEmail] = useState(false)
   const [copiedPortalLink, setCopiedPortalLink] = useState(false)
-  const [initialSnapshot, setInitialSnapshot] = useState("")
+  const [initialNotesSnapshot, setInitialNotesSnapshot] = useState("")
+  const [initialFollowUpSnapshot, setInitialFollowUpSnapshot] = useState("")
+  const [initialPortalSnapshot, setInitialPortalSnapshot] = useState("")
+  const dialogRef = useRef(null)
+  const closeButtonRef = useRef(null)
+  const previousFocusedElementRef = useRef(null)
 
   const draftMilestones = useMemo(
     () =>
@@ -306,27 +351,29 @@ function LeadCommandCenter({
   const nextAction = getLeadNextAction(lead)
   const updatedLine = formatUpdatedAtLine(lead)
 
-  const buildSnapshot = () =>
-    JSON.stringify({
-      notes,
-      followUpDate,
-      followUpNote,
-      portalEnabled,
-      portalToken,
-      projectStatus,
-      nextStep,
-      paymentStatus,
-      totalProjectAmountInput,
-      depositPercentInput,
-      depositStatus,
-      depositPaidAt,
-      amountPaid,
-      milestonePaymentStatus,
-      milestoneNotes,
-      milestones,
-    })
+  const notesSnapshot = buildNotesSnapshot(notes)
+  const followUpSnapshot = buildFollowUpSnapshot(followUpDate, followUpNote)
+  const portalSnapshot = buildPortalSnapshot({
+    portalEnabled,
+    portalToken,
+    projectStatus,
+    nextStep,
+    paymentStatus,
+    totalProjectAmountInput,
+    depositPercentInput,
+    depositStatus,
+    depositPaidAt,
+    amountPaid,
+    milestonePaymentStatus,
+    milestoneNotes,
+    milestones,
+  })
 
-  const isDirty = Boolean(initialSnapshot) && buildSnapshot() !== initialSnapshot
+  const notesDirty = Boolean(initialNotesSnapshot) && notesSnapshot !== initialNotesSnapshot
+  const followUpDirty =
+    Boolean(initialFollowUpSnapshot) && followUpSnapshot !== initialFollowUpSnapshot
+  const portalDirty = Boolean(initialPortalSnapshot) && portalSnapshot !== initialPortalSnapshot
+  const isDirty = notesDirty || followUpDirty || portalDirty
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -357,7 +404,38 @@ function LeadCommandCenter({
       setCopiedEmail(false)
       setCopiedPortalLink(false)
 
-      queueMicrotask(() => setInitialSnapshot(buildSnapshot()))
+      queueMicrotask(() => {
+        setInitialNotesSnapshot(buildNotesSnapshot(lead.admin_notes ?? ""))
+        setInitialFollowUpSnapshot(
+          buildFollowUpSnapshot(toDateInputValue(lead.next_follow_up_at), lead.follow_up_note ?? ""),
+        )
+        setInitialPortalSnapshot(
+          buildPortalSnapshot({
+            portalEnabled: Boolean(lead.portal_enabled),
+            portalToken: lead.portal_token ?? "",
+            projectStatus: lead.project_status ?? "intake_received",
+            nextStep: lead.next_step ?? "",
+            paymentStatus: lead.payment_status ?? "pending",
+            totalProjectAmountInput:
+              lead.total_project_amount == null ? "" : String(lead.total_project_amount),
+            depositPercentInput: lead.deposit_percent == null ? "25" : String(lead.deposit_percent),
+            depositStatus: lead.deposit_status ?? "pending",
+            depositPaidAt: lead.deposit_paid_at ?? "",
+            amountPaid: recalculateAmountPaid({
+              milestones: toMilestoneInputRows(lead.milestones),
+              depositStatus: lead.deposit_status ?? "pending",
+              depositAmount:
+                calculateDepositAmount(
+                  toNumberOrNull(lead.total_project_amount),
+                  toNumberOrNull(lead.deposit_percent) ?? 25,
+                ) ?? 0,
+            }),
+            milestonePaymentStatus: lead.milestone_payment_status ?? "pending",
+            milestoneNotes: lead.milestone_notes ?? "",
+            milestones: toMilestoneInputRows(lead.milestones),
+          }),
+        )
+      })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead.id])
@@ -373,9 +451,59 @@ function LeadCommandCenter({
   }, [isDirty, onClose])
 
   useEffect(() => {
+    previousFocusedElementRef.current = document.activeElement
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    window.requestAnimationFrame(() => {
+      closeButtonRef.current?.focus()
+    })
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      if (previousFocusedElementRef.current instanceof HTMLElement) {
+        previousFocusedElementRef.current.focus()
+      }
+    }
+  }, [])
+
+  useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
+        event.preventDefault()
         attemptClose()
+        return
+      }
+
+      if (event.key !== "Tab") {
+        return
+      }
+
+      const container = dialogRef.current
+      if (!container) {
+        return
+      }
+
+      const focusable = Array.from(
+        container.querySelectorAll(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => !element.hasAttribute("disabled"))
+
+      if (focusable.length === 0) {
+        event.preventDefault()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+
+      if (event.shiftKey && active === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault()
+        first.focus()
       }
     }
     window.addEventListener("keydown", handleKeyDown)
@@ -415,7 +543,7 @@ function LeadCommandCenter({
       await onSaveNotes(lead, notes)
       setNotesMessage("Notes saved.")
       void reloadActivities()
-      setInitialSnapshot(buildSnapshot())
+      setInitialNotesSnapshot(buildNotesSnapshot(notes))
     } catch (saveError) {
       setNotesError(saveError?.message ?? "We could not save these notes.")
     }
@@ -431,7 +559,7 @@ function LeadCommandCenter({
       })
       setFollowUpMessage("Follow-up saved.")
       void reloadActivities()
-      setInitialSnapshot(buildSnapshot())
+      setInitialFollowUpSnapshot(buildFollowUpSnapshot(followUpDate, followUpNote))
     } catch (saveError) {
       setFollowUpError(saveError?.message ?? "We could not save follow-up.")
     }
@@ -476,7 +604,23 @@ function LeadCommandCenter({
       setPortalEnabled(Boolean(updatedLead?.portal_enabled ?? true))
       setPortalToken(updatedLead?.portal_token ?? "")
       setPortalMessage("Client portal enabled.")
-      setInitialSnapshot(buildSnapshot())
+      setInitialPortalSnapshot(
+        buildPortalSnapshot({
+          portalEnabled: Boolean(updatedLead?.portal_enabled ?? true),
+          portalToken: updatedLead?.portal_token ?? "",
+          projectStatus,
+          nextStep,
+          paymentStatus,
+          totalProjectAmountInput,
+          depositPercentInput,
+          depositStatus,
+          depositPaidAt,
+          amountPaid,
+          milestonePaymentStatus,
+          milestoneNotes,
+          milestones,
+        }),
+      )
     } catch (enableError) {
       setPortalError(enableError?.message ?? "We could not enable the client portal.")
     }
@@ -492,6 +636,8 @@ function LeadCommandCenter({
     }
 
     try {
+      const normalizedDepositPaidAt =
+        depositStatus === "paid" ? depositPaidAt || new Date().toISOString() : null
       const milestonePayload = milestones
         .map((entry, index) => ({
           id: String(entry.id ?? `ms_${index + 1}`),
@@ -522,7 +668,7 @@ function LeadCommandCenter({
           DEPOSIT_STATUS_VALUES.includes(String(depositStatus).toLowerCase())
             ? String(depositStatus).toLowerCase()
             : "pending",
-        depositPaidAt: depositStatus === "paid" ? depositPaidAt || new Date().toISOString() : null,
+        depositPaidAt: normalizedDepositPaidAt,
         amountPaid,
         currentMilestone: suggestedCurrentMilestone.trim(),
         milestonePaymentStatus,
@@ -535,7 +681,26 @@ function LeadCommandCenter({
           ? `Saved with warning: ${validation.warnings[0]}`
           : "Client portal details saved.",
       )
-      setInitialSnapshot(buildSnapshot())
+      if (normalizedDepositPaidAt) {
+        setDepositPaidAt(normalizedDepositPaidAt)
+      }
+      setInitialPortalSnapshot(
+        buildPortalSnapshot({
+          portalEnabled,
+          portalToken: portalToken.trim(),
+          projectStatus,
+          nextStep: nextStep.trim(),
+          paymentStatus,
+          totalProjectAmountInput,
+          depositPercentInput,
+          depositStatus,
+          depositPaidAt: normalizedDepositPaidAt ?? "",
+          amountPaid,
+          milestonePaymentStatus,
+          milestoneNotes: milestoneNotes.trim(),
+          milestones,
+        }),
+      )
       void reloadActivities()
     } catch (saveError) {
       setPortalError(saveError?.message ?? "We could not save portal details.")
@@ -625,6 +790,10 @@ function LeadCommandCenter({
       />
 
       <motion.section
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lead-workspace-title"
         className="fixed inset-2 z-50 mx-auto flex h-[calc(100dvh-1rem)] w-[min(1280px,98vw)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-elevated/95 shadow-[0_35px_90px_-40px_rgba(0,0,0,0.95)] backdrop-blur-2xl sm:inset-4 sm:h-[calc(100dvh-2rem)] sm:w-[min(1280px,96vw)]"
         initial={{ opacity: 0, y: 18, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -637,7 +806,7 @@ function LeadCommandCenter({
               <p className="text-xs font-medium uppercase tracking-[0.24em] text-cyan/80">
                 Lead Workspace
               </p>
-              <h2 className="mt-2 break-words text-2xl font-semibold text-white sm:text-3xl">
+              <h2 id="lead-workspace-title" className="mt-2 break-words text-2xl font-semibold text-white sm:text-3xl">
                 {lead.full_name}
               </h2>
               <p className="mt-1 break-all text-sm text-white/65">{lead.email}</p>
@@ -646,6 +815,7 @@ function LeadCommandCenter({
               </div>
             </div>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={attemptClose}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 text-muted transition hover:border-white/20 hover:text-white"
@@ -1066,7 +1236,7 @@ function LeadCommandCenter({
                   onClick={handleSavePortal}
                   disabled={savingPortal || validation.errors.length > 0}
                 >
-                  {savingPortal ? "Saving…" : "Save changes"}
+                  {savingPortal ? "Saving…" : "Save portal settings"}
                 </Button>
                 <Button
                   variant="secondary"
@@ -1271,7 +1441,13 @@ function LeadCommandCenter({
                 </p>
                 <p className="mt-2 text-sm text-white/75">
                   {isDirty
-                    ? "Unsaved changes present. Save before closing."
+                    ? `Unsaved changes: ${[
+                        notesDirty ? "notes" : null,
+                        followUpDirty ? "follow-up" : null,
+                        portalDirty ? "portal" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}.`
                     : "All changes synced for this lead workspace."}
                 </p>
               </div>

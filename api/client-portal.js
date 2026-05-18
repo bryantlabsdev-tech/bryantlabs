@@ -59,6 +59,13 @@ const MILESTONE_STATUS_LABELS = {
   completed: "Completed",
 }
 
+const MILESTONE_PAYMENT_STATUS_LABELS = {
+  pending: "Pending",
+  due: "Due",
+  paid: "Paid",
+  completed: "Completed",
+}
+
 function toNumberOrNull(value) {
   if (value == null || value === "") {
     return null
@@ -130,8 +137,8 @@ function toClientSafeLeadRow(row) {
     current_milestone: row.current_milestone,
     milestone_payment_status_label: getLabel(
       row.milestone_payment_status,
-      PAYMENT_STATUS_LABELS,
-      "Payment Pending",
+      MILESTONE_PAYMENT_STATUS_LABELS,
+      "Pending",
     ),
     milestone_notes: row.milestone_notes,
     milestones,

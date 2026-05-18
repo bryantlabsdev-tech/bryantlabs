@@ -8,7 +8,7 @@ import { normalizeLeadStatus } from "../config/admin"
 import { usePageMeta } from "../hooks/usePageMeta"
 import {
   DEPOSIT_STATUS_LABELS,
-  PAYMENT_STATUS_LABELS,
+  MILESTONE_PAYMENT_STATUS_LABELS,
   calculateRemainingBalance,
   findNextPaymentDue,
   getStatusLabel,
@@ -341,7 +341,7 @@ export default function ClientPortalPage() {
   const currentMilestone = formatMaybe(lead?.current_milestone, contextualEmpty("current_milestone"))
   const milestonePaymentStatus = formatMaybe(
     lead?.milestone_payment_status_label,
-    getStatusLabel(lead?.milestone_payment_status, PAYMENT_STATUS_LABELS, "Payment Pending"),
+    getStatusLabel(lead?.milestone_payment_status, MILESTONE_PAYMENT_STATUS_LABELS, "Pending"),
   )
   const depositStatusLabel = formatMaybe(
     lead?.deposit_status_label,

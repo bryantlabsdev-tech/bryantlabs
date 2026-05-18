@@ -25,6 +25,12 @@ export const DEPOSIT_STATUS_LABELS = {
   due: "Deposit Required",
   paid: "Deposit Paid",
 }
+export const MILESTONE_PAYMENT_STATUS_LABELS = {
+  pending: "Pending",
+  due: "Due",
+  paid: "Paid",
+  completed: "Completed",
+}
 
 export function toNumberOrNull(value) {
   if (value == null || value === "") {
