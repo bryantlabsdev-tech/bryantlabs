@@ -10,6 +10,40 @@ export class WorkspaceAccessRequestError extends Error {
   }
 }
 
+const ERROR_MESSAGES = {
+  turnstile_verification_failed:
+    "Verification failed or expired. Complete the security check and submit again.",
+  turnstile_failed:
+    "Verification failed or expired. Complete the security check and submit again.",
+  db_insert_failed:
+    "We couldn’t save your request right now. Please try again or email projects@bryantlabs.dev.",
+  config_missing:
+    "This form is temporarily unavailable. Email projects@bryantlabs.dev with your company and project name.",
+  rate_limited: "Too many attempts. Please wait a few minutes and try again.",
+  validation_error: "Please fill in all required fields.",
+  server_error: "Something went wrong on our side. Please try again shortly.",
+}
+
+function resolveErrorMessage(details, response) {
+  if (details?.code && ERROR_MESSAGES[details.code]) {
+    return ERROR_MESSAGES[details.code]
+  }
+
+  if (typeof details?.error === "string" && details.error.trim()) {
+    return details.error
+  }
+
+  if (response.status === 502) {
+    return ERROR_MESSAGES.db_insert_failed
+  }
+
+  if (response.status === 503) {
+    return ERROR_MESSAGES.config_missing
+  }
+
+  return "We couldn’t send your request. Please try again."
+}
+
 export async function submitWorkspaceAccessRequest({ formData, turnstileToken }) {
   const payload = {
     fullName: String(formData.get("fullName") ?? "").trim(),
@@ -33,15 +67,18 @@ export async function submitWorkspaceAccessRequest({ formData, turnstileToken })
 
   const details = await response.json().catch(() => ({}))
 
-  if (response.ok) {
-    return { success: true }
+  if (response.ok && details.success) {
+    return {
+      success: true,
+      code: details.code ?? "submitted",
+      warning: details.warning ?? null,
+      customerConfirmationSent: details.customerConfirmationSent ?? null,
+      internalNotificationSent: details.internalNotificationSent ?? null,
+    }
   }
 
-  throw new WorkspaceAccessRequestError(
-    details.error ?? "We couldn’t send your request. Please try again.",
-    {
-      code: details.code,
-      cause: details,
-    },
-  )
+  throw new WorkspaceAccessRequestError(resolveErrorMessage(details, response), {
+    code: details.code ?? (response.ok ? "unknown" : `http_${response.status}`),
+    cause: details,
+  })
 }

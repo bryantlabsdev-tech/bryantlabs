@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer"
+import { logWorkspaceAccess, logWorkspaceAccessError } from "./workspaceAccessLog.js"
 
 const smtpHost = "mail.privateemail.com"
 const smtpPort = 587
@@ -31,23 +32,41 @@ export function readWorkspaceAccessPayload(body) {
   }
 }
 
-export function mapWorkspaceAccessToLeadRow(payload) {
+export function buildWorkspaceAccessProjectSummary(payload) {
   const projectLine = payload.companyProject
     ? `Company / project: ${payload.companyProject}`
     : "Company / project: Not provided"
   const noteLine = payload.note ? `Request note:\n${payload.note}` : ""
-  const projectSummary = ["[Client workspace access request]", projectLine, noteLine]
-    .filter(Boolean)
-    .join("\n\n")
+
+  return ["[Client workspace access request]", projectLine, noteLine].filter(Boolean).join("\n\n")
+}
+
+/** Shape compatible with insertIntakeConsultationLead / intake email helpers. */
+export function mapWorkspaceAccessToIntakePayload(payload) {
+  const projectSummary = buildWorkspaceAccessProjectSummary(payload)
 
   return {
-    full_name: payload.fullName,
+    fullName: payload.fullName,
     email: payload.email,
-    company_brand: payload.companyProject || null,
-    project_summary: projectSummary,
-    additional_notes: payload.note || null,
-    intake_stage: "workspace_access",
-    status: "new",
+    company: payload.companyProject,
+    projectSummary,
+    additionalNotes: payload.note || "Workspace access link request",
+    intakeStage: "workspace_access",
+    intakeContext: "Workspace access link request",
+    sessionId: "workspace-access",
+    sessionName: "Workspace access link",
+    sessionPriceCents: 0,
+    sessionPriceLabel: "—",
+    planningSession: "Workspace access link",
+    timeline: "Active engagement",
+    budgetRange: "Existing client",
+    platform: "Client portal",
+    audience: "Existing Bryant Labs client",
+    coreFeatures: "Workspace portal access",
+    referenceLinks: "",
+    phone: "",
+    leadStatus: "new",
+    submittedAt: payload.submittedAt,
   }
 }
 
@@ -90,35 +109,68 @@ function createTransport() {
   })
 }
 
+async function sendTrackedWorkspaceEmail(transporter, { type, to, mailOptions }) {
+  logWorkspaceAccess("email_send_start", { type, to })
+
+  try {
+    const info = await transporter.sendMail({ ...mailOptions, to })
+    logWorkspaceAccess("email_send_ok", {
+      type,
+      to,
+      messageId: info?.messageId ?? null,
+    })
+    return { success: true, messageId: info?.messageId ?? null }
+  } catch (error) {
+    logWorkspaceAccessError("email_send_failed", {
+      type,
+      to,
+      error: error?.message ?? String(error),
+    })
+    return { success: false, error: error?.message ?? String(error) }
+  }
+}
+
 export async function sendWorkspaceAccessEmails(payload) {
   const emailUser = process.env.EMAIL_USER
   const emailPassword = process.env.EMAIL_PASSWORD
 
   if (!emailUser || !emailPassword) {
-    throw new Error("Email service is not configured.")
+    const error = new Error("Email service is not configured.")
+    error.code = "config_missing"
+    throw error
   }
 
   const transporter = createTransport()
   const fromAddress = `Bryant Labs <${emailUser}>`
 
-  const clientResult = await transporter.sendMail({
-    from: fromAddress,
+  const clientResult = await sendTrackedWorkspaceEmail(transporter, {
+    type: "client_confirmation",
     to: payload.email,
-    replyTo: emailUser,
-    subject: "Your Bryant Labs workspace link request",
-    html: buildClientEmailHtml(payload),
+    mailOptions: {
+      from: fromAddress,
+      replyTo: emailUser,
+      subject: "Your Bryant Labs workspace link request",
+      html: buildClientEmailHtml(payload),
+    },
   })
 
-  const internalResult = await transporter.sendMail({
-    from: fromAddress,
+  const internalResult = await sendTrackedWorkspaceEmail(transporter, {
+    type: "internal_notification",
     to: emailUser,
-    replyTo: payload.email,
-    subject: `[Workspace access] ${payload.companyProject || payload.fullName}`,
-    html: buildInternalEmailHtml(payload),
+    mailOptions: {
+      from: fromAddress,
+      replyTo: payload.email,
+      subject: `[Workspace access] ${payload.companyProject || payload.fullName}`,
+      html: buildInternalEmailHtml(payload),
+    },
   })
 
   return {
-    customerConfirmationSent: Boolean(clientResult?.messageId),
-    internalNotificationSent: Boolean(internalResult?.messageId),
+    customerConfirmationSent: clientResult.success,
+    internalNotificationSent: internalResult.success,
+    emailErrors: [
+      !clientResult.success ? clientResult.error : null,
+      !internalResult.success ? internalResult.error : null,
+    ].filter(Boolean),
   }
 }

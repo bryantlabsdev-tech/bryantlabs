@@ -6,28 +6,39 @@ const TURNSTILE_SCRIPT_ID = "bryantlabs-turnstile-script"
 export default function TurnstileWidget({ onTokenChange, resetSignal = 0 }) {
   const containerRef = useRef(null)
   const widgetIdRef = useRef(null)
+  const onTokenChangeRef = useRef(onTokenChange)
   const siteKey = getTurnstileSiteKey()
+
+  useEffect(() => {
+    onTokenChangeRef.current = onTokenChange
+  }, [onTokenChange])
 
   useEffect(() => {
     if (!isTurnstileConfigured() || !containerRef.current) {
       return undefined
     }
 
+    let cancelled = false
+
     const handleToken = (token) => {
-      onTokenChange(token)
+      onTokenChangeRef.current(token)
     }
 
     const handleReset = () => {
-      onTokenChange("")
+      onTokenChangeRef.current("")
     }
 
     const renderWidget = () => {
-      if (!window.turnstile || !containerRef.current) {
+      if (cancelled || !window.turnstile || !containerRef.current) {
         return
       }
 
-      if (widgetIdRef.current) {
-        window.turnstile.remove(widgetIdRef.current)
+      if (widgetIdRef.current != null) {
+        try {
+          window.turnstile.remove(widgetIdRef.current)
+        } catch {
+          // Widget may already be removed during strict-mode cleanup.
+        }
         widgetIdRef.current = null
       }
 
@@ -40,40 +51,61 @@ export default function TurnstileWidget({ onTokenChange, resetSignal = 0 }) {
       })
     }
 
-    if (window.turnstile) {
-      renderWidget()
-      return () => {
-        if (widgetIdRef.current && window.turnstile) {
-          window.turnstile.remove(widgetIdRef.current)
-        }
+    const loadScript = () => {
+      let script = document.getElementById(TURNSTILE_SCRIPT_ID)
+
+      if (!script) {
+        script = document.createElement("script")
+        script.id = TURNSTILE_SCRIPT_ID
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+        script.async = true
+        script.defer = true
+        document.head.appendChild(script)
       }
+
+      if (window.turnstile) {
+        renderWidget()
+        return
+      }
+
+      script.addEventListener("load", renderWidget, { once: true })
     }
 
-    let script = document.getElementById(TURNSTILE_SCRIPT_ID)
-
-    if (!script) {
-      script = document.createElement("script")
-      script.id = TURNSTILE_SCRIPT_ID
-      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-      script.async = true
-      script.defer = true
-      document.head.appendChild(script)
-    }
-
-    script.addEventListener("load", renderWidget)
+    loadScript()
 
     return () => {
-      script.removeEventListener("load", renderWidget)
+      cancelled = true
 
-      if (widgetIdRef.current && window.turnstile) {
-        window.turnstile.remove(widgetIdRef.current)
+      if (widgetIdRef.current != null && window.turnstile) {
+        try {
+          window.turnstile.remove(widgetIdRef.current)
+        } catch {
+          // ignore cleanup races
+        }
+        widgetIdRef.current = null
       }
     }
-  }, [onTokenChange, resetSignal, siteKey])
+  }, [siteKey])
+
+  useEffect(() => {
+    if (!isTurnstileConfigured() || resetSignal === 0) {
+      return
+    }
+
+    if (widgetIdRef.current != null && window.turnstile) {
+      try {
+        window.turnstile.reset(widgetIdRef.current)
+      } catch {
+        onTokenChangeRef.current("")
+      }
+    } else {
+      onTokenChangeRef.current("")
+    }
+  }, [resetSignal])
 
   if (!isTurnstileConfigured()) {
     return null
   }
 
-  return <div ref={containerRef} className="mt-2" />
+  return <div ref={containerRef} className="mt-2 min-h-[65px]" />
 }
