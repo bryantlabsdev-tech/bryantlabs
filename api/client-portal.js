@@ -28,6 +28,8 @@ const PORTAL_SELECT_FIELD_LIST = [
   "portal_expires_at",
 ]
 
+const REQUIRED_PORTAL_QUERY_COLUMNS = ["portal_token", "portal_enabled"]
+
 const PROJECT_STATUS_LABELS = {
   intake_received: "Intake Received",
   in_review: "Proposal In Review",
@@ -181,6 +183,24 @@ function decodeJwtRole(jwt) {
   }
 }
 
+function decodeJwtProjectRef(jwt) {
+  try {
+    const parts = String(jwt ?? "").split(".")
+    if (parts.length < 2) {
+      return null
+    }
+    const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf8"))
+    const issuer = String(payload?.iss ?? "").trim()
+    if (!issuer) {
+      return null
+    }
+    const parsed = new URL(issuer)
+    return parsed.hostname.split(".")[0] || null
+  } catch {
+    return null
+  }
+}
+
 function isLikelyMissingColumnError(error) {
   const message = String(error?.message ?? "").toLowerCase()
   const details = String(error?.details ?? "").toLowerCase()
@@ -294,6 +314,7 @@ async function queryPortalLeadWithFallback({
   requestId,
 }) {
   const fields = [...PORTAL_SELECT_FIELD_LIST]
+  const removedMissingColumns = []
 
   while (fields.length > 0) {
     const { data, error } = await supabase
@@ -305,16 +326,16 @@ async function queryPortalLeadWithFallback({
       .maybeSingle()
 
     if (!error) {
-      return { data, error: null, attemptedFields: fields }
+      return { data, error: null, attemptedFields: fields, removedMissingColumns }
     }
 
     if (!isLikelyMissingColumnError(error)) {
-      return { data: null, error, attemptedFields: fields }
+      return { data: null, error, attemptedFields: fields, removedMissingColumns }
     }
 
     const missingColumn = extractMissingColumn(error)
     if (!missingColumn || !fields.includes(missingColumn)) {
-      return { data: null, error, attemptedFields: fields }
+      return { data: null, error, attemptedFields: fields, removedMissingColumns }
     }
 
     console.warn("[Bryant Labs] client-portal query fallback removing missing column", {
@@ -322,6 +343,7 @@ async function queryPortalLeadWithFallback({
       missingColumn,
       tokenPrefix: keyPrefix(token),
     })
+    removedMissingColumns.push(missingColumn)
     fields.splice(fields.indexOf(missingColumn), 1)
   }
 
@@ -329,6 +351,7 @@ async function queryPortalLeadWithFallback({
     data: null,
     error: new Error("No selectable columns remained for client portal query."),
     attemptedFields: [],
+    removedMissingColumns,
   }
 }
 
@@ -367,6 +390,7 @@ export default async function handler(req, res) {
     const token = readPortalToken(req)
     const url = getSupabaseServerUrl()
     const serviceKey = getSupabaseServiceKey()
+    const serviceKeyProjectRef = decodeJwtProjectRef(serviceKey)
     const runtimeInfo = {
       hasSupabaseUrl: Boolean(url),
       hasServiceKey: Boolean(serviceKey),
@@ -374,6 +398,11 @@ export default async function handler(req, res) {
       supabaseProjectRef: getSupabaseProjectRef(url) || null,
       serviceKeyPrefix: keyPrefix(serviceKey),
       serviceKeyRole: decodeJwtRole(serviceKey),
+      serviceKeyProjectRef,
+      serviceKeyMatchesSupabaseUrl:
+        Boolean(serviceKeyProjectRef) &&
+        Boolean(getSupabaseProjectRef(url)) &&
+        serviceKeyProjectRef === getSupabaseProjectRef(url),
       vercelEnv: process.env.VERCEL_ENV || "unknown",
       isVercelRuntime: Boolean(process.env.VERCEL),
     }
@@ -433,7 +462,7 @@ export default async function handler(req, res) {
       runtimeInfo,
     })
 
-    const { data, error, attemptedFields } = await queryPortalLeadWithFallback({
+    const { data, error, attemptedFields, removedMissingColumns } = await queryPortalLeadWithFallback({
       supabase,
       token,
       requestId,
@@ -447,14 +476,37 @@ export default async function handler(req, res) {
         code === "42501" ||
         loweredMessage.includes("row-level security") ||
         loweredMessage.includes("permission denied")
+      const missingColumn = extractMissingColumn(error)
+      const isSchemaMismatch =
+        isLikelyMissingColumnError(error) ||
+        removedMissingColumns.length > 0 ||
+        Boolean(missingColumn)
 
       console.error("[Bryant Labs] client-portal query failed", {
         requestId,
         tokenPrefix: keyPrefix(token),
         attemptedFields,
+        removedMissingColumns,
+        missingColumn: missingColumn || null,
         runtimeInfo,
         error: serialized,
       })
+
+      if (isSchemaMismatch) {
+        return res.status(503).json({
+          error: "Portal schema mismatch detected in consultation_leads.",
+          code: "portal_schema_mismatch",
+          debug_code: "portal_schema_mismatch",
+          request_id: requestId,
+          missing_columns: Array.from(
+            new Set([
+              ...removedMissingColumns,
+              ...(missingColumn ? [missingColumn] : []),
+            ]),
+          ),
+          required_query_columns: REQUIRED_PORTAL_QUERY_COLUMNS,
+        })
+      }
 
       if (isPermissionIssue) {
         return respondError(res, 503, {

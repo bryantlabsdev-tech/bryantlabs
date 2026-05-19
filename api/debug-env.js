@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js"
 
 const EXPECTED_PORTAL_COLUMNS = [
+  "portal_token",
+  "portal_enabled",
   "id",
   "full_name",
   "company_brand",
@@ -43,6 +45,24 @@ function decodeJwtRole(jwt) {
     }
     const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf8"))
     return typeof payload?.role === "string" ? payload.role : null
+  } catch {
+    return null
+  }
+}
+
+function decodeJwtProjectRef(jwt) {
+  try {
+    const parts = String(jwt ?? "").split(".")
+    if (parts.length < 2) {
+      return null
+    }
+    const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf8"))
+    const issuer = String(payload?.iss ?? "").trim()
+    if (!issuer) {
+      return null
+    }
+    const parsed = new URL(issuer)
+    return parsed.hostname.split(".")[0] || null
   } catch {
     return null
   }
@@ -115,7 +135,7 @@ function getProjectRef(url) {
 
 async function runSchemaCheck(supabase) {
   const fields = [...EXPECTED_PORTAL_COLUMNS]
-  const removedMissingColumns = []
+  const missingColumns = []
 
   while (fields.length > 0) {
     const { error } = await supabase
@@ -127,7 +147,7 @@ async function runSchemaCheck(supabase) {
     if (!error) {
       return {
         ok: true,
-        removedMissingColumns,
+        missingColumns,
         finalFieldCount: fields.length,
         error: null,
       }
@@ -136,7 +156,7 @@ async function runSchemaCheck(supabase) {
     if (!isLikelyMissingColumnError(error)) {
       return {
         ok: false,
-        removedMissingColumns,
+        missingColumns,
         finalFieldCount: fields.length,
         error: serializeError(error),
       }
@@ -146,19 +166,19 @@ async function runSchemaCheck(supabase) {
     if (!missingColumn || !fields.includes(missingColumn)) {
       return {
         ok: false,
-        removedMissingColumns,
+        missingColumns,
         finalFieldCount: fields.length,
         error: serializeError(error),
       }
     }
 
-    removedMissingColumns.push(missingColumn)
+    missingColumns.push(missingColumn)
     fields.splice(fields.indexOf(missingColumn), 1)
   }
 
   return {
     ok: false,
-    removedMissingColumns,
+    missingColumns,
     finalFieldCount: 0,
     error: { message: "No fields left to validate." },
   }
@@ -180,19 +200,26 @@ export default async function handler(req, res) {
     const serviceKey = getSupabaseServiceKey()
     const hasUrl = Boolean(url)
     const hasServiceKey = Boolean(serviceKey)
+    const projectRef = getProjectRef(url)
+    const serviceKeyProjectRef = decodeJwtProjectRef(serviceKey)
     const envStatus = {
       hasSupabaseUrl: hasUrl,
       hasServiceRoleKey: hasServiceKey,
-      supabaseProjectRef: getProjectRef(url),
+      supabaseProjectRef: projectRef,
       serviceKeyPrefix: keyPrefix(serviceKey),
       serviceKeyRole: decodeJwtRole(serviceKey),
+      serviceKeyProjectRef,
+      serviceKeyMatchesSupabaseUrl:
+        Boolean(serviceKeyProjectRef) &&
+        Boolean(projectRef) &&
+        serviceKeyProjectRef === projectRef,
       vercelEnv: process.env.VERCEL_ENV || "unknown",
       isVercelRuntime: Boolean(process.env.VERCEL),
     }
 
     let supabaseInitOk = false
     let connectionCheck = { ok: false, error: null }
-    let schemaCheck = { ok: false, removedMissingColumns: [], finalFieldCount: 0, error: null }
+    let schemaCheck = { ok: false, missingColumns: [], finalFieldCount: 0, error: null }
 
     if (hasUrl && hasServiceKey) {
       const supabase = createClient(url, serviceKey, {
@@ -221,6 +248,7 @@ export default async function handler(req, res) {
       schema: {
         expectedColumnsCount: EXPECTED_PORTAL_COLUMNS.length,
         expectedColumns: EXPECTED_PORTAL_COLUMNS,
+        missing_columns: schemaCheck.missingColumns ?? [],
         ...schemaCheck,
       },
     })
