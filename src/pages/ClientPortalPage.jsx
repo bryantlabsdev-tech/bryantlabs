@@ -241,17 +241,20 @@ function LoadingPortalSkeleton() {
   )
 }
 
-function PortalUnavailable() {
+function PortalUnavailable({ serverFailure = false }) {
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center px-6 py-20">
       <div className="rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.06] to-black/35 p-8 text-center shadow-[0_24px_42px_-28px_rgba(0,0,0,0.9)] sm:p-10">
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan/80">
           Bryant Labs
         </p>
-        <h1 className="mt-4 text-3xl font-semibold text-white sm:text-4xl">Portal not available</h1>
+        <h1 className="mt-4 text-3xl font-semibold text-white sm:text-4xl">
+          {serverFailure ? "Portal temporarily unavailable" : "Portal not available"}
+        </h1>
         <p className="mt-4 text-sm leading-relaxed text-white/70 sm:text-base">
-          This portal link is invalid, expired, or not enabled yet. Contact Bryant Labs and we can
-          help with access.
+          {serverFailure
+            ? "The portal service is temporarily unavailable. Please retry shortly or contact Bryant Labs if this persists."
+            : "This portal link is invalid, expired, or not enabled yet. Contact Bryant Labs and we can help with access."}
         </p>
         <div className="mt-8 flex justify-center">
           <Link
@@ -271,6 +274,7 @@ export default function ClientPortalPage() {
   const { pathname } = useLocation()
   const [loading, setLoading] = useState(true)
   const [isAvailable, setIsAvailable] = useState(true)
+  const [isServerFailure, setIsServerFailure] = useState(false)
   const [lead, setLead] = useState(null)
 
   usePageMeta({
@@ -286,6 +290,7 @@ export default function ClientPortalPage() {
     async function loadPortal() {
       setLoading(true)
       setIsAvailable(true)
+      setIsServerFailure(false)
 
       try {
         const portalLead = await fetchClientPortalLead(token)
@@ -299,6 +304,7 @@ export default function ClientPortalPage() {
         }
         setLead(null)
         setIsAvailable(false)
+        setIsServerFailure((error?.status ?? 0) >= 500)
         if ((error?.status ?? 0) >= 500) {
           console.error("[Bryant Labs] client portal failed to load", error)
         }
@@ -357,7 +363,7 @@ export default function ClientPortalPage() {
   }
 
   if (!isAvailable || !lead) {
-    return <PortalUnavailable />
+    return <PortalUnavailable serverFailure={isServerFailure} />
   }
 
   return (

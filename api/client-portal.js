@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js"
 
-const PORTAL_SELECT_FIELDS = [
+const PORTAL_SELECT_FIELD_LIST = [
   "id",
   "full_name",
   "company_brand",
@@ -24,7 +24,9 @@ const PORTAL_SELECT_FIELDS = [
   "milestones",
   "selected_session_name",
   "selected_session_price_label",
-].join(",")
+  // Optional in some environments; query fallback removes if missing.
+  "portal_expires_at",
+]
 
 const PROJECT_STATUS_LABELS = {
   intake_received: "Intake Received",
@@ -145,6 +147,18 @@ function toClientSafeLeadRow(row) {
   }
 }
 
+function serializeError(error) {
+  if (!error) {
+    return { message: "Unknown error" }
+  }
+  return {
+    message: String(error.message ?? error),
+    code: error.code != null ? String(error.code) : null,
+    details: error.details != null ? String(error.details) : null,
+    hint: error.hint != null ? String(error.hint) : null,
+  }
+}
+
 function keyPrefix(value) {
   const text = String(value ?? "").trim()
   if (!text) {
@@ -165,6 +179,33 @@ function decodeJwtRole(jwt) {
   } catch {
     return null
   }
+}
+
+function isLikelyMissingColumnError(error) {
+  const message = String(error?.message ?? "").toLowerCase()
+  const details = String(error?.details ?? "").toLowerCase()
+  const code = String(error?.code ?? "").toUpperCase()
+  return (
+    message.includes("could not find") ||
+    message.includes("column") ||
+    details.includes("column") ||
+    code === "42703" ||
+    code === "PGRST204" ||
+    code === "PGRST205"
+  )
+}
+
+function extractMissingColumn(error) {
+  const message = String(error?.message ?? "")
+  let match = message.match(/Could not find the '([^']+)' column/i)
+  if (match?.[1]) {
+    return match[1]
+  }
+  match = message.match(/column "([^"]+)"/i)
+  if (match?.[1]) {
+    return match[1]
+  }
+  return ""
 }
 
 function getSupabaseServerUrl() {
@@ -211,79 +252,182 @@ function readPortalToken(req) {
   return String(queryToken ?? "").trim()
 }
 
-export default async function handler(req, res) {
-  if (req.method !== "GET") {
-    res.setHeader("Allow", "GET")
-    return res.status(405).json({ error: "Method not allowed" })
+function isPortalExpired(row) {
+  const raw = row?.portal_expires_at
+  if (!raw) {
+    return false
   }
-
-  const token = readPortalToken(req)
-  const url = getSupabaseServerUrl()
-  const serviceKey = getSupabaseServiceKey()
-  const runtimeInfo = {
-    hasSupabaseUrl: Boolean(url),
-    hasServiceKey: Boolean(serviceKey),
-    serviceKeyPrefix: keyPrefix(serviceKey),
-    serviceKeyRole: decodeJwtRole(serviceKey),
-    vercelEnv: process.env.VERCEL_ENV || "unknown",
-    isVercelRuntime: Boolean(process.env.VERCEL),
+  const expiresAt = new Date(raw).getTime()
+  if (Number.isNaN(expiresAt)) {
+    return false
   }
+  return Date.now() > expiresAt
+}
 
-  console.info("[Bryant Labs] client-portal request", {
-    tokenPrefix: keyPrefix(token),
-    tokenLength: token.length,
-    runtimeInfo,
-  })
+async function queryPortalLeadWithFallback({
+  supabase,
+  token,
+  requestId,
+}) {
+  const fields = [...PORTAL_SELECT_FIELD_LIST]
 
-  if (!token || token.length < 24) {
-    return res.status(404).json({ error: "Portal not available" })
-  }
+  while (fields.length > 0) {
+    const { data, error } = await supabase
+      .from("consultation_leads")
+      .select(fields.join(","))
+      .eq("portal_token", token)
+      .eq("portal_enabled", true)
+      .limit(1)
+      .maybeSingle()
 
-  if (!url || !serviceKey) {
-    console.error("[Bryant Labs] client-portal missing server config", runtimeInfo)
-    return res.status(503).json({
-      error: "Portal service is not configured.",
-      code: "portal_config_missing",
-    })
-  }
+    if (!error) {
+      return { data, error: null, attemptedFields: fields }
+    }
 
-  if (runtimeInfo.serviceKeyRole && runtimeInfo.serviceKeyRole !== "service_role") {
-    console.error("[Bryant Labs] client-portal key role is not service_role", runtimeInfo)
-  }
+    if (!isLikelyMissingColumnError(error)) {
+      return { data: null, error, attemptedFields: fields }
+    }
 
-  const supabase = getServiceSupabaseClient()
-  const { data, error } = await supabase
-    .from("consultation_leads")
-    .select(PORTAL_SELECT_FIELDS)
-    .eq("portal_token", token)
-    .eq("portal_enabled", true)
-    .limit(1)
-    .maybeSingle()
+    const missingColumn = extractMissingColumn(error)
+    if (!missingColumn || !fields.includes(missingColumn)) {
+      return { data: null, error, attemptedFields: fields }
+    }
 
-  if (error) {
-    console.error("[Bryant Labs] client-portal query failed", {
-      code: error.code,
-      message: error.message,
-      details: error.details,
-      hint: error.hint,
-      runtimeInfo,
+    console.warn("[Bryant Labs] client-portal query fallback removing missing column", {
+      requestId,
+      missingColumn,
       tokenPrefix: keyPrefix(token),
+    })
+    fields.splice(fields.indexOf(missingColumn), 1)
+  }
+
+  return {
+    data: null,
+    error: new Error("No selectable columns remained for client portal query."),
+    attemptedFields: [],
+  }
+}
+
+export default async function handler(req, res) {
+  const requestId =
+    String(req.headers["x-request-id"] || "").trim() ||
+    `portal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+
+  try {
+    if (req.method !== "GET") {
+      res.setHeader("Allow", "GET")
+      return res.status(405).json({ error: "Method not allowed" })
+    }
+
+    const token = readPortalToken(req)
+    const url = getSupabaseServerUrl()
+    const serviceKey = getSupabaseServiceKey()
+    const runtimeInfo = {
+      hasSupabaseUrl: Boolean(url),
+      hasServiceKey: Boolean(serviceKey),
+      serviceKeyPrefix: keyPrefix(serviceKey),
+      serviceKeyRole: decodeJwtRole(serviceKey),
+      vercelEnv: process.env.VERCEL_ENV || "unknown",
+      isVercelRuntime: Boolean(process.env.VERCEL),
+    }
+
+    console.info("[Bryant Labs] client-portal request", {
+      requestId,
+      tokenPrefix: keyPrefix(token),
+      tokenLength: token.length,
+      runtimeInfo,
+    })
+
+    if (!token || token.length < 24) {
+      return res.status(404).json({ error: "Portal not available", code: "portal_not_available" })
+    }
+
+    if (!url || !serviceKey) {
+      console.error("[Bryant Labs] client-portal missing server config", {
+        requestId,
+        runtimeInfo,
+      })
+      return res.status(503).json({
+        error: "Portal service is not configured.",
+        code: "portal_config_missing",
+      })
+    }
+
+    if (runtimeInfo.serviceKeyRole && runtimeInfo.serviceKeyRole !== "service_role") {
+      console.error("[Bryant Labs] client-portal key role is not service_role", {
+        requestId,
+        runtimeInfo,
+      })
+    }
+
+    const supabase = getServiceSupabaseClient()
+    if (!supabase) {
+      console.error("[Bryant Labs] client-portal Supabase client creation failed", {
+        requestId,
+        runtimeInfo,
+      })
+      return res.status(503).json({
+        error: "Portal service is not configured.",
+        code: "portal_config_missing",
+      })
+    }
+
+    const { data, error, attemptedFields } = await queryPortalLeadWithFallback({
+      supabase,
+      token,
+      requestId,
+    })
+
+    if (error) {
+      const serialized = serializeError(error)
+      const code = String(error.code ?? "").toUpperCase()
+      const loweredMessage = String(error.message ?? "").toLowerCase()
+      const isPermissionIssue =
+        code === "42501" ||
+        loweredMessage.includes("row-level security") ||
+        loweredMessage.includes("permission denied")
+
+      console.error("[Bryant Labs] client-portal query failed", {
+        requestId,
+        tokenPrefix: keyPrefix(token),
+        attemptedFields,
+        runtimeInfo,
+        error: serialized,
+      })
+
+      if (isPermissionIssue) {
+        return res.status(503).json({
+          error: "Portal service is temporarily unavailable.",
+          code: "portal_permission_issue",
+        })
+      }
+
+      return res.status(500).json({
+        error: "Portal is temporarily unavailable.",
+        code: "portal_query_failed",
+      })
+    }
+
+    console.info("[Bryant Labs] client-portal query result", {
+      requestId,
+      found: Boolean(data),
+      tokenPrefix: keyPrefix(token),
+      attemptedFieldsCount: attemptedFields.length,
+    })
+
+    if (!data || isPortalExpired(data)) {
+      return res.status(404).json({ error: "Portal not available", code: "portal_not_available" })
+    }
+
+    return res.status(200).json({ lead: toClientSafeLeadRow(data) })
+  } catch (error) {
+    console.error("[Bryant Labs] client-portal unhandled failure", {
+      requestId,
+      error: serializeError(error),
     })
     return res.status(500).json({
       error: "Portal is temporarily unavailable.",
-      code: "portal_query_failed",
+      code: "portal_unhandled_failure",
     })
   }
-
-  console.info("[Bryant Labs] client-portal query result", {
-    found: Boolean(data),
-    tokenPrefix: keyPrefix(token),
-    portalEnabled: data?.portal_enabled ?? null,
-  })
-
-  if (!data) {
-    return res.status(404).json({ error: "Portal not available" })
-  }
-
-  return res.status(200).json({ lead: toClientSafeLeadRow(data) })
 }

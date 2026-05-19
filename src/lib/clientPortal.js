@@ -21,9 +21,10 @@ export async function fetchClientPortalLead(token) {
   const payload = await response.json().catch(() => ({}))
 
   if (!response.ok) {
+    const isTokenUnavailable = response.status === 404 || response.status === 401
     throw new ClientPortalError(payload.error ?? "Portal not available", {
       status: response.status,
-      code: response.status === 404 ? "portal_not_available" : "portal_unavailable",
+      code: isTokenUnavailable ? "portal_not_available" : "portal_unavailable",
     })
   }
 
