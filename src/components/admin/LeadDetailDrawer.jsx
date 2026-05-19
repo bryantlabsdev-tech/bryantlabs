@@ -91,6 +91,91 @@ const DEFAULT_MILESTONE = {
   paid_at: "",
 }
 
+const MILESTONE_TIMELINE_STEPS = [
+  "draft",
+  "in_progress",
+  "awaiting_client_review",
+  "approved",
+  "payment_requested",
+  "payment_submitted",
+  "payment_verified",
+  "completed",
+]
+
+const MILESTONE_ACTIONS = [
+  { id: "send_review", label: "Send to client for review", nextStatus: "awaiting_client_review" },
+  { id: "approve", label: "Mark approved", nextStatus: "approved" },
+  { id: "request_payment", label: "Request payment", nextStatus: "payment_requested" },
+  { id: "payment_submitted", label: "Mark payment submitted", nextStatus: "payment_submitted" },
+  { id: "verify_payment", label: "Mark payment verified", nextStatus: "payment_verified" },
+  { id: "complete", label: "Complete milestone", nextStatus: "completed" },
+  { id: "start_work", label: "Start work", nextStatus: "in_progress" },
+  { id: "reopen", label: "Reopen milestone", nextStatus: "in_progress" },
+]
+
+function getMilestoneNextStepCopy(status) {
+  const key = String(status ?? "").trim().toLowerCase()
+  const map = {
+    draft: "Start work when this milestone is ready and the deposit is paid.",
+    in_progress: "Finish implementation, then send this milestone to the client for review.",
+    awaiting_client_review: "Client feedback is pending. Mark approved once client confirms.",
+    approved: "Client approved this milestone. Request payment before completion.",
+    payment_requested: "Waiting on client payment submission.",
+    payment_submitted: "Payment was submitted. Verify before marking complete.",
+    payment_verified: "Payment is verified. You can now complete this milestone.",
+    completed: "Milestone is complete. Next milestone is now unlocked.",
+    blocked: "Resolve blockers before moving this milestone forward.",
+  }
+  return map[key] || "Move this milestone to the next stage when requirements are met."
+}
+
+function getVisibleMilestoneActions({ status, depositStatus, previousComplete }) {
+  const items = []
+  const normalizedStatus = String(status ?? "").toLowerCase()
+  const lockedByDependency = !previousComplete && normalizedStatus !== "completed" && normalizedStatus !== "draft"
+  if (lockedByDependency) {
+    return items
+  }
+
+  for (const action of MILESTONE_ACTIONS) {
+    const transition = canTransitionMilestone({
+      fromStatus: normalizedStatus,
+      toStatus: action.nextStatus,
+      depositStatus,
+    })
+    if (!transition.ok) {
+      continue
+    }
+    if (action.id === "start_work" && normalizedStatus !== "draft" && normalizedStatus !== "blocked") {
+      continue
+    }
+    if (action.id === "send_review" && normalizedStatus !== "in_progress") {
+      continue
+    }
+    if (action.id === "approve" && normalizedStatus !== "awaiting_client_review") {
+      continue
+    }
+    if (action.id === "request_payment" && normalizedStatus !== "approved") {
+      continue
+    }
+    if (action.id === "payment_submitted" && normalizedStatus !== "payment_requested") {
+      continue
+    }
+    if (action.id === "verify_payment" && normalizedStatus !== "payment_submitted") {
+      continue
+    }
+    if (action.id === "complete" && normalizedStatus !== "payment_verified") {
+      continue
+    }
+    if (action.id === "reopen" && normalizedStatus !== "completed") {
+      continue
+    }
+    items.push(action)
+  }
+
+  return items
+}
+
 function toDateInputValue(iso) {
   if (!iso) {
     return ""
@@ -303,6 +388,7 @@ function LeadCommandCenter({
   const [portalError, setPortalError] = useState("")
   const [copiedEmail, setCopiedEmail] = useState(false)
   const [copiedPortalLink, setCopiedPortalLink] = useState(false)
+  const [showAdvancedMilestoneFields, setShowAdvancedMilestoneFields] = useState(false)
   const [initialNotesSnapshot, setInitialNotesSnapshot] = useState("")
   const [initialFollowUpSnapshot, setInitialFollowUpSnapshot] = useState("")
   const [initialPortalSnapshot, setInitialPortalSnapshot] = useState("")
@@ -413,6 +499,7 @@ function LeadCommandCenter({
       setPortalError("")
       setCopiedEmail(false)
       setCopiedPortalLink(false)
+      setShowAdvancedMilestoneFields(false)
 
       queueMicrotask(() => {
         setInitialNotesSnapshot(buildNotesSnapshot(lead.admin_notes ?? ""))
@@ -743,7 +830,7 @@ function LeadCommandCenter({
     setMilestones((current) => current.filter((_, rowIndex) => rowIndex !== index))
   }
 
-  const setMilestoneWorkflowStatus = (index, status) => {
+  const setMilestoneWorkflowStatus = (index, status, actionLabel = "") => {
     setMilestones((current) =>
       current.map((entry, rowIndex) => {
         if (rowIndex !== index) {
@@ -762,9 +849,17 @@ function LeadCommandCenter({
         }
 
         const currentStatus = String(entry.status ?? "")
-        if (currentStatus === "completed" && status !== "completed") {
+        const requiresConfirmation =
+          status === "completed" ||
+          status === "payment_verified" ||
+          currentStatus === "completed" ||
+          status === "payment_requested"
+
+        if (requiresConfirmation) {
           const confirmed = window.confirm(
-            "Reopening a completed milestone will unlock edits and recalculate progress. Continue?",
+            actionLabel
+              ? `${actionLabel} for this milestone?`
+              : "Apply this milestone action?",
           )
           if (!confirmed) {
             return entry
@@ -981,23 +1076,17 @@ function LeadCommandCenter({
               <div className="mt-3 grid gap-3 md:grid-cols-2">
                 <div>
                   <label className="text-xs font-medium uppercase tracking-[0.18em] text-white/50">
-                    Milestone payment status
+                    Milestone pipeline overview
                   </label>
-                  <select
-                    value={milestonePaymentStatus}
-                    onChange={(event) => setMilestonePaymentStatus(event.target.value)}
-                    className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none focus:border-indigo-400/50"
-                  >
-                    {PORTAL_MILESTONE_STATUS_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value} className="bg-elevated text-white">
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                  <p className="mt-2 rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white/85">
+                    {nextMilestoneDue
+                      ? `Current focus: ${getMilestoneLifecycleLabel(nextMilestoneDue.status)}`
+                      : "No active milestone yet"}
+                  </p>
                 </div>
                 <div>
                   <label className="text-xs font-medium uppercase tracking-[0.18em] text-white/50">
-                    Payment status
+                    Billing status
                   </label>
                   <select
                     value={paymentStatus}
@@ -1028,10 +1117,22 @@ function LeadCommandCenter({
                   <p className="text-xs font-medium uppercase tracking-[0.16em] text-white/55">
                     Milestone schedule
                   </p>
-                  <Button variant="secondary" className="px-3 py-2 text-xs" onClick={addMilestoneRow}>
-                    Add milestone
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      className="px-3 py-2 text-xs"
+                      onClick={() => setShowAdvancedMilestoneFields((current) => !current)}
+                    >
+                      {showAdvancedMilestoneFields ? "Hide advanced fields" : "Show advanced fields"}
+                    </Button>
+                    <Button variant="secondary" className="px-3 py-2 text-xs" onClick={addMilestoneRow}>
+                      Add milestone
+                    </Button>
+                  </div>
                 </div>
+                <p className="mt-2 text-xs text-white/55">
+                  Keep milestones simple: title, scope, amount, and due date. Use action buttons to move each milestone forward.
+                </p>
                 <div className="mt-3 space-y-3">
                   {milestones.length === 0 ? (
                     <p className="text-xs text-white/45">
@@ -1048,32 +1149,29 @@ function LeadCommandCenter({
                         <div className="grid gap-2 md:grid-cols-3">
                           <input
                             type="text"
-                            value={milestone.id}
-                            onChange={(event) => updateMilestoneRow(index, "id", event.target.value)}
-                            placeholder="Milestone id"
+                            value={milestone.title}
+                            onChange={(event) => updateMilestoneRow(index, "title", event.target.value)}
+                            placeholder="Milestone title (example: Client dashboard final QA)"
                             disabled={isMilestoneLocked(milestone.status)}
                             className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
                           />
                           <input
-                            type="text"
-                            value={milestone.title}
-                            onChange={(event) => updateMilestoneRow(index, "title", event.target.value)}
-                            placeholder="Milestone title"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={milestone.amount}
+                            onChange={(event) => updateMilestoneRow(index, "amount", event.target.value)}
+                            placeholder="Milestone amount"
                             disabled={isMilestoneLocked(milestone.status)}
                             className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
                           />
-                          <select
-                            value={milestone.status}
-                            onChange={(event) => updateMilestoneRow(index, "status", event.target.value)}
+                          <input
+                            type="date"
+                            value={milestone.due_date || ""}
+                            onChange={(event) => updateMilestoneRow(index, "due_date", event.target.value)}
                             disabled={isMilestoneLocked(milestone.status)}
                             className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          >
-                            {PORTAL_MILESTONE_STATUS_OPTIONS.map((option) => (
-                              <option key={option.value} value={option.value} className="bg-elevated text-white">
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
+                          />
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <span className="rounded-full border border-white/15 bg-white/5 px-2 py-1 text-[10px] uppercase tracking-[0.1em] text-white/75">
@@ -1085,149 +1183,60 @@ function LeadCommandCenter({
                           <span className="rounded-full border border-indigo-300/20 bg-indigo-500/10 px-2 py-1 text-[10px] uppercase tracking-[0.1em] text-indigo-100">
                             {getMilestoneDeliveryLabel(milestone.status)}
                           </span>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-[11px]"
-                            onClick={() => setMilestoneWorkflowStatus(index, "payment_requested")}
-                            disabled={
-                              !canTransitionMilestone({
-                                fromStatus: milestone.status,
-                                toStatus: "payment_requested",
-                                depositStatus,
-                              }).ok || (index > 0 && milestones[index - 1]?.status !== "completed")
-                            }
-                          >
-                            Mark Payment Due
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-[11px]"
-                            onClick={() => setMilestoneWorkflowStatus(index, "payment_submitted")}
-                            disabled={
-                              !canTransitionMilestone({
-                                fromStatus: milestone.status,
-                                toStatus: "payment_submitted",
-                                depositStatus,
-                              }).ok
-                            }
-                          >
-                            Mark Payment Submitted
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-[11px]"
-                            onClick={() => setMilestoneWorkflowStatus(index, "payment_verified")}
-                            disabled={
-                              !canTransitionMilestone({
-                                fromStatus: milestone.status,
-                                toStatus: "payment_verified",
-                                depositStatus,
-                              }).ok
-                            }
-                          >
-                            Verify Payment
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-[11px]"
-                            onClick={() => setMilestoneWorkflowStatus(index, "in_progress")}
-                            disabled={
-                              !canTransitionMilestone({
-                                fromStatus: milestone.status,
-                                toStatus: "in_progress",
-                                depositStatus,
-                              }).ok || (index > 0 && milestones[index - 1]?.status !== "completed")
-                            }
-                          >
-                            Start Work
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-[11px]"
-                            onClick={() => setMilestoneWorkflowStatus(index, "awaiting_client_review")}
-                            disabled={
-                              !canTransitionMilestone({
-                                fromStatus: milestone.status,
-                                toStatus: "awaiting_client_review",
-                                depositStatus,
-                              }).ok
-                            }
-                          >
-                            Mark Delivered
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-[11px]"
-                            onClick={() => setMilestoneWorkflowStatus(index, "approved")}
-                            disabled={
-                              !canTransitionMilestone({
-                                fromStatus: milestone.status,
-                                toStatus: "approved",
-                                depositStatus,
-                              }).ok
-                            }
-                          >
-                            Mark Approved
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-[11px]"
-                            onClick={() => setMilestoneWorkflowStatus(index, "completed")}
-                            disabled={
-                              !canTransitionMilestone({
-                                fromStatus: milestone.status,
-                                toStatus: "completed",
-                                depositStatus,
-                              }).ok
-                            }
-                          >
-                            Mark Completed
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-[11px]"
-                            onClick={() => setMilestoneWorkflowStatus(index, "in_progress")}
-                            disabled={milestone.status === "in_progress"}
-                          >
-                            Reopen
-                          </Button>
+                          {getVisibleMilestoneActions({
+                            status: milestone.status,
+                            depositStatus,
+                            previousComplete: index === 0 || milestones[index - 1]?.status === "completed",
+                          }).map((action) => (
+                            <Button
+                              key={action.id}
+                              variant="secondary"
+                              className="px-2.5 py-1.5 text-[11px]"
+                              onClick={() =>
+                                setMilestoneWorkflowStatus(index, action.nextStatus, action.label)
+                              }
+                            >
+                              {action.label}
+                            </Button>
+                          ))}
                         </div>
+                        <ol className="mt-2 grid gap-1.5 sm:grid-cols-4 lg:grid-cols-8">
+                          {MILESTONE_TIMELINE_STEPS.map((step) => {
+                            const currentIndex = MILESTONE_TIMELINE_STEPS.indexOf(String(milestone.status ?? "draft"))
+                            const stepIndex = MILESTONE_TIMELINE_STEPS.indexOf(step)
+                            const isCurrent = step === String(milestone.status ?? "draft")
+                            const isComplete = stepIndex < currentIndex
+                            return (
+                              <li
+                                key={`${milestone.id || index}-${step}`}
+                                className={`rounded-lg border px-2 py-1 text-[10px] ${
+                                  isCurrent
+                                    ? "border-cyan-300/35 bg-cyan-500/12 text-cyan-100"
+                                    : isComplete
+                                      ? "border-emerald-300/30 bg-emerald-500/10 text-emerald-100"
+                                      : "border-white/10 bg-black/20 text-white/55"
+                                }`}
+                              >
+                                {getMilestoneLifecycleLabel(step)}
+                              </li>
+                            )
+                          })}
+                        </ol>
 
-                        <div className="mt-2 grid gap-2 md:grid-cols-3">
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={milestone.amount}
-                            onChange={(event) => updateMilestoneRow(index, "amount", event.target.value)}
-                            placeholder="Amount"
-                            disabled={isMilestoneLocked(milestone.status)}
-                            className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          />
-                          <input
-                            type="date"
-                            value={milestone.due_date || ""}
-                            onChange={(event) => updateMilestoneRow(index, "due_date", event.target.value)}
-                            disabled={isMilestoneLocked(milestone.status)}
-                            className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          />
-                          <input
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={milestone.sort_order}
-                            onChange={(event) => updateMilestoneRow(index, "sort_order", event.target.value)}
-                            placeholder="Sort order"
-                            disabled={isMilestoneLocked(milestone.status)}
-                            className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          />
+                        <div className="mt-2 rounded-2xl border border-emerald-400/15 bg-emerald-500/8 px-3 py-2.5">
+                          <p className="text-[10px] uppercase tracking-[0.14em] text-emerald-100/80">
+                            Next Step
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-emerald-100/90">
+                            {getMilestoneNextStepCopy(milestone.status)}
+                          </p>
                         </div>
 
                         <textarea
                           rows={2}
                           value={milestone.description}
                           onChange={(event) => updateMilestoneRow(index, "description", event.target.value)}
-                          placeholder="Description"
+                          placeholder="What is being delivered in this milestone?"
                           disabled={isMilestoneLocked(milestone.status)}
                           className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
                         />
@@ -1237,77 +1246,95 @@ function LeadCommandCenter({
                           onChange={(event) =>
                             updateMilestoneRow(index, "deliverable_note", event.target.value)
                           }
-                          placeholder="Deliverable note (optional)"
+                          placeholder="Client-facing handoff notes (optional)"
                           disabled={isMilestoneLocked(milestone.status)}
                           className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
                         />
+                        {showAdvancedMilestoneFields ? (
+                          <div className="mt-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+                            <p className="text-[10px] uppercase tracking-[0.14em] text-white/50">
+                              Advanced fields
+                            </p>
+                            <div className="mt-2 grid gap-2 md:grid-cols-3">
+                              <input
+                                type="text"
+                                value={milestone.id}
+                                onChange={(event) => updateMilestoneRow(index, "id", event.target.value)}
+                                placeholder="Milestone ID"
+                                disabled={isMilestoneLocked(milestone.status)}
+                                className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
+                              />
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={milestone.sort_order}
+                                onChange={(event) => updateMilestoneRow(index, "sort_order", event.target.value)}
+                                placeholder="Sort order"
+                                disabled={isMilestoneLocked(milestone.status)}
+                                className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
+                              />
+                              <label className="inline-flex items-center gap-2 text-xs text-white/75">
+                                <input
+                                  type="checkbox"
+                                  checked={milestone.client_visible !== false}
+                                  onChange={(event) =>
+                                    updateMilestoneRow(index, "client_visible", event.target.checked)
+                                  }
+                                  disabled={isMilestoneLocked(milestone.status)}
+                                  className="h-4 w-4 rounded border-white/20 bg-black/20 accent-cyan-300"
+                                />
+                                Client visible
+                              </label>
+                            </div>
+                            <div className="mt-2 grid gap-2 md:grid-cols-3">
+                              <input
+                                type="datetime-local"
+                                value={milestone.started_at || ""}
+                                onChange={(event) => updateMilestoneRow(index, "started_at", event.target.value)}
+                                disabled={isMilestoneLocked(milestone.status)}
+                                className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
+                              />
+                              <input
+                                type="datetime-local"
+                                value={milestone.delivered_at || ""}
+                                onChange={(event) => updateMilestoneRow(index, "delivered_at", event.target.value)}
+                                disabled={isMilestoneLocked(milestone.status)}
+                                className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
+                              />
+                              <input
+                                type="datetime-local"
+                                value={milestone.approved_at || ""}
+                                onChange={(event) => updateMilestoneRow(index, "approved_at", event.target.value)}
+                                disabled={isMilestoneLocked(milestone.status)}
+                                className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
+                              />
+                              <input
+                                type="datetime-local"
+                                value={milestone.paid_at || ""}
+                                onChange={(event) => updateMilestoneRow(index, "paid_at", event.target.value)}
+                                disabled={isMilestoneLocked(milestone.status)}
+                                className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
+                              />
+                              <input
+                                type="datetime-local"
+                                value={milestone.completed_at || ""}
+                                onChange={(event) => updateMilestoneRow(index, "completed_at", event.target.value)}
+                                disabled={isMilestoneLocked(milestone.status)}
+                                className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
+                              />
+                            </div>
+                          </div>
+                        ) : null}
 
-                        <div className="mt-2 grid gap-2 md:grid-cols-3">
-                          <input
-                            type="datetime-local"
-                            value={milestone.started_at || ""}
-                            onChange={(event) =>
-                              updateMilestoneRow(index, "started_at", event.target.value)
-                            }
-                            disabled={isMilestoneLocked(milestone.status)}
-                            className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          />
-                          <input
-                            type="datetime-local"
-                            value={milestone.delivered_at || ""}
-                            onChange={(event) =>
-                              updateMilestoneRow(index, "delivered_at", event.target.value)
-                            }
-                            disabled={isMilestoneLocked(milestone.status)}
-                            className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          />
-                          <input
-                            type="datetime-local"
-                            value={milestone.approved_at || ""}
-                            onChange={(event) =>
-                              updateMilestoneRow(index, "approved_at", event.target.value)
-                            }
-                            disabled={isMilestoneLocked(milestone.status)}
-                            className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          />
-                          <input
-                            type="datetime-local"
-                            value={milestone.paid_at || ""}
-                            onChange={(event) => updateMilestoneRow(index, "paid_at", event.target.value)}
-                            disabled={isMilestoneLocked(milestone.status)}
-                            className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          />
-                          <input
-                            type="datetime-local"
-                            value={milestone.completed_at || ""}
-                            onChange={(event) =>
-                              updateMilestoneRow(index, "completed_at", event.target.value)
-                            }
-                            disabled={isMilestoneLocked(milestone.status)}
-                            className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/50"
-                          />
-                        </div>
-
-                        <div className="mt-2 flex items-center justify-between gap-3">
-                          <label className="inline-flex items-center gap-2 text-xs text-white/75">
-                            <input
-                              type="checkbox"
-                              checked={milestone.client_visible !== false}
-                              onChange={(event) =>
-                                updateMilestoneRow(index, "client_visible", event.target.checked)
-                              }
-                              disabled={isMilestoneLocked(milestone.status)}
-                              className="h-4 w-4 rounded border-white/20 bg-black/20 accent-cyan-300"
-                            />
-                            Client visible
-                          </label>
+                        <div className="mt-2 flex justify-end">
                           <Button
                             variant="secondary"
                             className="px-3 py-2 text-xs"
                             onClick={() => removeMilestoneRow(index)}
                             disabled={isMilestoneLocked(milestone.status)}
                           >
-                            Remove
+                            Remove milestone
                           </Button>
                         </div>
                       </div>
