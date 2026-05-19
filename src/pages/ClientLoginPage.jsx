@@ -12,10 +12,10 @@ import {
   Truck,
 } from "lucide-react"
 import ClientPortalAccessPreview from "../components/client-portal/ClientPortalAccessPreview"
+import WorkspaceAccessRequestForm from "../components/client-portal/WorkspaceAccessRequestForm"
 import { WorkspaceGridOverlay } from "../components/clientPortal/ClientPortalShell"
 import Button from "../components/ui/Button"
 import GlassCard from "../components/ui/GlassCard"
-import { siteSeo } from "../config/seo"
 import { usePageMeta } from "../hooks/usePageMeta"
 
 const PAGE_TITLE = "Client Access Workspace | Bryant Labs"
@@ -54,12 +54,6 @@ const OPERATIONAL_MODULES = [
     Icon: Shield,
   },
 ]
-
-const ACCESS_REQUEST_MAILTO = `mailto:${siteSeo.contactEmail}?subject=${encodeURIComponent(
-  "[Client Access] Workspace link request"
-)}&body=${encodeURIComponent(
-  "Company / project name:\nContact name:\nEmail on file:\n\nBrief note (active client / link reissue):\n"
-)}`
 
 export default function ClientLoginPage() {
   const { pathname } = useLocation()
@@ -186,15 +180,11 @@ export default function ClientLoginPage() {
                 </li>
               </ul>
 
-              <div className="mt-8 flex flex-col gap-3">
-                <Button
-                  href={ACCESS_REQUEST_MAILTO}
-                  variant="primary"
-                  className="w-full"
-                  analyticsCta="Request Client Access"
-                >
-                  Request workspace link
-                </Button>
+              <div className="mt-8 rounded-2xl border border-white/10 bg-black/20 p-4 sm:p-5">
+                <WorkspaceAccessRequestForm />
+              </div>
+
+              <div className="mt-4">
                 <Button
                   href="/#contact"
                   variant="secondary"

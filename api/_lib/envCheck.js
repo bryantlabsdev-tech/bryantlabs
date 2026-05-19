@@ -70,4 +70,11 @@ export const routeEnvRequirements = {
     "SUPABASE_ANON_KEY",
     "CALENDLY_INTRO_URL",
   ],
+  "request-workspace-access": [
+    "EMAIL_USER",
+    "EMAIL_PASSWORD",
+    "SUPABASE_URL",
+    "SUPABASE_ANON_KEY",
+    "TURNSTILE_SECRET_KEY",
+  ],
 }
