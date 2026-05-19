@@ -11,26 +11,26 @@ import {
   MILESTONE_PAYMENT_STATUS_LABELS,
   calculateRemainingBalance,
   findNextPaymentDue,
+  getMilestoneDeliveryLabel,
+  getMilestonePaymentLabel,
   getStatusLabel,
+  isMilestoneLocked,
+  normalizeMilestoneStatus,
   normalizeMilestones,
   toNumberOrNull,
 } from "../lib/milestonePayments"
+import {
+  ApprovalConfirmModal,
+  ClientActionBanner,
+  ClientMilestonesPanel,
+  PaymentDueSection,
+} from "../components/clientPortal/ClientMilestoneExperience"
+import { isMilestoneWaitingOnClient } from "../components/clientPortal/clientMilestoneHelpers"
 import { fetchClientPortalLead } from "../lib/clientPortal"
 
 const PAGE_TITLE = "Client Portal | Bryant Labs"
 const PAGE_DESCRIPTION = "Secure Bryant Labs project portal."
 const FALLBACK_CALENDLY_URL = import.meta.env.VITE_CALENDLY_INTRO_URL?.trim() ?? ""
-const MILESTONE_STATUS_LABELS = {
-  draft: "Draft",
-  in_progress: "In Progress",
-  awaiting_client_review: "Awaiting Client Review",
-  approved: "Approved",
-  payment_requested: "Payment Due",
-  payment_submitted: "Payment Submitted",
-  payment_verified: "Payment Verified",
-  completed: "Completed",
-  blocked: "Blocked",
-}
 const PORTAL_STEPS = [
   "Intake Submitted",
   "Intro Scheduled",
@@ -281,6 +281,7 @@ export default function ClientPortalPage() {
   const [isAvailable, setIsAvailable] = useState(true)
   const [isServerFailure, setIsServerFailure] = useState(false)
   const [lead, setLead] = useState(null)
+  const [approveTarget, setApproveTarget] = useState(null)
 
   usePageMeta({
     title: PAGE_TITLE,
@@ -360,8 +361,35 @@ export default function ClientPortalPage() {
   )
   const milestoneNotes = formatMaybe(lead?.milestone_notes, contextualEmpty("milestone_notes"))
   const nextMilestonePayment = findNextPaymentDue(milestones)
+  const enrichedMilestones = milestones.map((milestone, index) => {
+    const raw = Array.isArray(lead?.milestones) ? lead.milestones[index] : null
+    return {
+      ...milestone,
+      payment_stage_label:
+        raw?.payment_stage_label ?? getMilestonePaymentLabel(milestone.status),
+      delivery_stage_label:
+        raw?.delivery_stage_label ?? getMilestoneDeliveryLabel(milestone.status),
+    }
+  })
+  const activeClientMilestone =
+    enrichedMilestones.find((m) => isMilestoneWaitingOnClient(m.status)) ??
+    enrichedMilestones.find(
+      (m) => !isMilestoneLocked(m.status) && normalizeMilestoneStatus(m.status) !== "draft",
+    )
+  const clientName = formatMaybe(lead?.full_name, "Client")
+  const companyName = formatMaybe(lead?.company_brand, "")
+  const milestoneNotesFallback = contextualEmpty("milestone_notes")
   const bookingNeeded =
     ["Intake Received", "In Review", "Proposal In Review"].includes(statusValue)
+
+  function handleConfirmApproval() {
+    if (!approveTarget) return
+    const subject = `[Portal] ${companyName || clientName} — Approve ${approveTarget.title || "milestone"}`
+    const body = `Hi Bryant Labs,\n\nI approve "${approveTarget.title || "this milestone"}" and confirm deliverables meet expectations.\n\nThank you,\n${clientName}`
+    const params = new URLSearchParams({ subject, body })
+    window.location.href = `mailto:${siteSeo.contactEmail}?${params.toString()}`
+    setApproveTarget(null)
+  }
 
   if (loading) {
     return <LoadingPortalSkeleton />
@@ -395,16 +423,16 @@ export default function ClientPortalPage() {
               </span>
             </div>
             <div>
-              <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                {formatMaybe(lead.full_name, "Bryant Labs Client")}
-              </h1>
+              <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{clientName}</h1>
               <p className="mt-2 text-sm text-white/70 sm:text-base">
-                {formatMaybe(lead.company_brand, "Project workspace")} · Welcome to your BryantLabs
-                project portal.
+                {companyName ? `${companyName} · ` : ""}
+                Your project hub — status, milestones, and what to do next.
               </p>
             </div>
           </div>
         </header>
+
+        <ClientActionBanner milestone={activeClientMilestone} SurfaceCard={SurfaceCard} />
 
         <SurfaceCard className="mt-5" delay={0.05}>
           <p className="text-xs uppercase tracking-[0.18em] text-white/45">Project progress</p>
@@ -472,6 +500,13 @@ export default function ClientPortalPage() {
           </SurfaceCard>
         </div>
 
+        <PaymentDueSection
+          milestone={nextMilestonePayment}
+          clientName={clientName}
+          companyName={companyName}
+          SurfaceCard={SurfaceCard}
+        />
+
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           <SurfaceCard delay={0.17}>
             <p className="text-xs uppercase tracking-[0.18em] text-white/45">Project investment</p>
@@ -522,50 +557,15 @@ export default function ClientPortalPage() {
           </SurfaceCard>
         </div>
 
-        <SurfaceCard delay={0.27} className="mt-4">
-          <p className="text-xs uppercase tracking-[0.18em] text-white/45">Milestone notes</p>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-white/80">
-            {milestoneNotes}
-          </p>
-          <p className="mt-4 text-xs uppercase tracking-[0.18em] text-white/45">
-            Milestone progress
-          </p>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            {milestones.length === 0 ? (
-              <p className="text-sm text-white/60">
-                Milestone schedule will appear once delivery phases are finalized.
-              </p>
-            ) : (
-              milestones.map((milestone, index) => (
-                <div key={`${milestone.title}-${index}`} className="rounded-2xl border border-white/10 bg-black/20 p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-medium text-white">{milestone.title || `Milestone ${index + 1}`}</p>
-                    <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] text-white/70">
-                      {getStatusLabel(milestone.status, MILESTONE_STATUS_LABELS, "Payment Pending")}
-                    </span>
-                  </div>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <p className="text-[11px] text-cyan-100/80">
-                      Payment: {formatMaybe(milestone.payment_stage_label, "Not Requested")}
-                    </p>
-                    <p className="text-[11px] text-indigo-100/80">
-                      Delivery: {formatMaybe(milestone.delivery_stage_label, "Work Not Started")}
-                    </p>
-                  </div>
-                  {milestone.description ? (
-                    <p className="mt-2 text-xs leading-relaxed text-white/65">{milestone.description}</p>
-                  ) : null}
-                <p className="mt-2 text-xs text-cyan-100/80">{formatCurrency(milestone.amount)}</p>
-                {milestone.due_date ? (
-                  <p className="mt-1 text-[11px] text-white/55">
-                    Due {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(milestone.due_date))}
-                  </p>
-                ) : null}
-                </div>
-              ))
-            )}
-          </div>
-        </SurfaceCard>
+        <ClientMilestonesPanel
+          milestones={enrichedMilestones}
+          milestoneNotes={milestoneNotes}
+          milestoneNotesFallback={milestoneNotesFallback}
+          clientName={clientName}
+          companyName={companyName}
+          onRequestApprove={setApproveTarget}
+          SurfaceCard={SurfaceCard}
+        />
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <SurfaceCard delay={0.29}>
@@ -607,29 +607,30 @@ export default function ClientPortalPage() {
           </SurfaceCard>
 
           <SurfaceCard delay={0.33}>
-            <p className="text-xs uppercase tracking-[0.18em] text-white/45">
-              Client confidence & operations
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-white/80">
-              Your project is actively managed through BryantLabs infrastructure.
-            </p>
-            <ul className="mt-5 space-y-3 text-sm text-white/75">
+            <p className="text-xs uppercase tracking-[0.18em] text-white/45">How we work with you</p>
+            <ul className="mt-4 space-y-3 text-sm text-white/75">
               <li className="flex gap-3">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-cyan-200/90" />
-                Dedicated project oversight and structured delivery operations.
+                Structured milestones with clear review and payment checkpoints.
               </li>
               <li className="flex gap-3">
                 <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-cyan-200/90" />
-                Typical response time: within one business day for portal-linked requests.
+                Typical response within one business day for portal-linked requests.
               </li>
               <li className="flex gap-3">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-cyan-200/90" />
-                Secure portal messaging and expanded update streams are coming soon.
+                Approve deliverables and confirm payments directly from this portal.
               </li>
             </ul>
           </SurfaceCard>
         </div>
       </motion.div>
+
+      <ApprovalConfirmModal
+        milestone={approveTarget}
+        onClose={() => setApproveTarget(null)}
+        onConfirm={handleConfirmApproval}
+      />
     </section>
   )
 }
