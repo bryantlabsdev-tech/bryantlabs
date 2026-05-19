@@ -5,6 +5,7 @@ import {
   CreditCard,
   KeyRound,
   Layers,
+  Link2,
   Lock,
   Mail,
   Shield,
@@ -19,45 +20,45 @@ import { usePageMeta } from "../hooks/usePageMeta"
 
 const PAGE_TITLE = "Client Access Workspace | Bryant Labs"
 const PAGE_DESCRIPTION =
-  "Secure Bryant Labs client portal for milestone tracking, approvals, payment verification, delivery coordination, and operational project visibility."
+  "Secure Bryant Labs client workspace for milestone tracking, approvals, payment verification, and delivery coordination on active projects."
 
 const OPERATIONAL_MODULES = [
   {
-    title: "Active milestone tracking",
-    description: "Live phase progress, completion metrics, and delivery ownership across your build.",
+    title: "Milestone tracking",
+    description: "See where each phase stands — build, review, approval, payment, and delivery.",
     Icon: Layers,
   },
   {
     title: "Delivery queue",
-    description: "In-flight phases, sprint lanes, and coordinated handoffs from the Bryant Labs team.",
+    description: "Files and packages with clear status: uploaded, in review, verified, or approved.",
     Icon: Truck,
   },
   {
     title: "Approval flow",
-    description: "Structured sign-off on deliverables before production moves forward.",
+    description: "Leave comments, request changes, and sign off when a deliverable is ready.",
     Icon: CheckCircle2,
   },
   {
     title: "Payment verification",
-    description: "Milestone billing status, submission tracking, and finance confirmation.",
+    description: "Track milestone payments from submission through finance confirmation.",
     Icon: CreditCard,
   },
   {
     title: "Operational updates",
-    description: "Project visibility, system states, and recent workspace activity in one view.",
+    description: "A running log of what changed — who did what, and when.",
     Icon: Activity,
   },
   {
     title: "Workspace activity",
-    description: "Timestamped operational events tied to milestones, billing, and delivery.",
+    description: "QA uploads, sprint starts, revision windows, and handoffs in one feed.",
     Icon: Shield,
   },
 ]
 
 const ACCESS_REQUEST_MAILTO = `mailto:${siteSeo.contactEmail}?subject=${encodeURIComponent(
-  "[Client Access] Workspace access request"
+  "[Client Access] Workspace link request"
 )}&body=${encodeURIComponent(
-  "Company / project name:\nContact name:\nEmail on file:\n\nBrief context for access:\n"
+  "Company / project name:\nContact name:\nEmail on file:\n\nBrief note (active client / link reissue):\n"
 )}`
 
 export default function ClientLoginPage() {
@@ -85,34 +86,33 @@ export default function ClientLoginPage() {
             Client Access Workspace
           </h1>
           <p className="mt-3 text-lg font-medium text-cyan-100/80 sm:text-xl">
-            Operational client portal · secure project workspace
+            Your project hub — milestones, files, approvals, and updates
           </p>
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-            Bryant Labs runs production-grade client operations — milestone tracking, approvals,
-            payment verification, delivery coordination, and real-time project visibility — inside
-            a dedicated workspace issued to active engagements.
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/65 sm:text-lg">
+            Active Bryant Labs clients get a private workspace for their build. Track progress,
+            review deliverables, confirm payments, and stay aligned with the team — without email
+            threads scattered across inboxes.
           </p>
         </div>
 
-        <div className="mx-auto mt-14 max-w-6xl lg:mt-16">
+        <div className="mx-auto mt-12 max-w-6xl sm:mt-14 lg:mt-16">
           <ClientPortalAccessPreview />
         </div>
 
-        <div className="mx-auto mt-16 grid gap-8 lg:mt-20 lg:grid-cols-12 lg:gap-10">
+        <div className="mx-auto mt-14 grid gap-8 sm:mt-16 lg:mt-20 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-7">
-            <GlassCard hover={false} className="h-full border border-white/10 p-7 sm:p-9">
+            <GlassCard hover={false} className="h-full border border-white/10 p-6 sm:p-8 lg:p-9">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-cyan-200/70">
-                Operational infrastructure
+                Inside the workspace
               </p>
               <h2 className="mt-2 text-2xl font-semibold text-white sm:text-[1.65rem]">
-                What your workspace runs
+                Built for real project work
               </h2>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
-                The client portal is live for onboarded projects. Each workspace connects to Bryant
-                Labs delivery systems — not a marketing mockup, but the same operational surface
-                your team uses day to day.
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/60 sm:text-base">
+                The preview above uses the same components as your live portal. When your project
+                is onboarded, you see actual milestones, files, and activity — not a static demo.
               </p>
-              <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+              <ul className="mt-7 grid gap-3 sm:grid-cols-2 sm:gap-4">
                 {OPERATIONAL_MODULES.map(({ title, description, Icon }) => (
                   <li
                     key={title}
@@ -134,62 +134,71 @@ export default function ClientLoginPage() {
           <div className="lg:col-span-5">
             <GlassCard
               hover={false}
-              className="flex h-full flex-col border border-cyan-400/15 bg-[#0a0d14]/80 p-7 shadow-[0_24px_80px_-48px_rgba(34,211,238,0.35)] sm:p-9"
+              className="flex h-full flex-col border border-cyan-400/15 bg-[#0a0d14]/80 p-6 sm:p-8 lg:p-9"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-indigo-400/25 bg-indigo-500/10 text-indigo-200">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-indigo-400/25 bg-indigo-500/10 text-indigo-200">
                   <KeyRound className="h-5 w-5" aria-hidden />
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-200/80">
-                    Secure access panel
+                    How to get in
                   </p>
-                  <h2 className="text-xl font-semibold text-white">Enter your workspace</h2>
+                  <h2 className="text-xl font-semibold text-white">Secure access</h2>
                 </div>
               </div>
 
-              <p className="mt-5 text-sm leading-relaxed text-muted">
-                Access is provisioned during project onboarding. Bryant Labs issues a unique,
-                tokenized portal link to your project contacts — there is no public self-serve
-                sign-in on this page.
+              <p className="mt-5 text-sm leading-relaxed text-white/60">
+                There is no public login on this page. Bryant Labs provisions a private,
+                tokenized link when your project starts — one workspace per engagement.
               </p>
 
-              <div className="mt-6 space-y-4 rounded-2xl border border-white/10 bg-black/25 p-4">
-                <div className="flex gap-3">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300/90" aria-hidden />
+              <ul className="mt-6 space-y-4">
+                <li className="flex gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
+                  <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300/90" aria-hidden />
                   <div>
-                    <p className="text-sm font-medium text-white">Existing clients</p>
+                    <p className="text-sm font-medium text-white">Already a client?</p>
                     <p className="mt-1 text-xs leading-relaxed text-white/55">
-                      Open the secure link from your Bryant Labs onboarding email. Links are
-                      project-scoped and remain valid for your active engagement.
+                      Open the workspace link from your Bryant Labs onboarding email. It is unique
+                      to your project and stays active for the life of the engagement.
                     </p>
                   </div>
-                </div>
-                <div className="flex gap-3 border-t border-white/[0.08] pt-4">
+                </li>
+                <li className="flex gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-amber-300/90" aria-hidden />
+                  <div>
+                    <p className="text-sm font-medium text-white">Active client, need a link?</p>
+                    <p className="mt-1 text-xs leading-relaxed text-white/55">
+                      Request access below with your company and project name. We verify and
+                      reissue links for onboarded work only.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
                   <Shield className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300/90" aria-hidden />
                   <div>
-                    <p className="text-sm font-medium text-white">Requesting access</p>
+                    <p className="text-sm font-medium text-white">New to Bryant Labs?</p>
                     <p className="mt-1 text-xs leading-relaxed text-white/55">
-                      New to Bryant Labs or need a link reissued? Contact the projects team with
-                      your company and project name — we verify access before provisioning.
+                      Start with a project conversation. We set up your workspace during onboarding
+                      once the engagement is underway.
                     </p>
                   </div>
-                </div>
-              </div>
+                </li>
+              </ul>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <div className="mt-8 flex flex-col gap-3">
                 <Button
                   href={ACCESS_REQUEST_MAILTO}
                   variant="primary"
-                  className="w-full sm:flex-1"
+                  className="w-full"
                   analyticsCta="Request Client Access"
                 >
-                  Request workspace access
+                  Request workspace link
                 </Button>
                 <Button
                   href="/#contact"
                   variant="secondary"
-                  className="w-full sm:flex-1"
+                  className="w-full"
                   analyticsCta="Start a Project"
                 >
                   Start a project
@@ -197,8 +206,7 @@ export default function ClientLoginPage() {
               </div>
 
               <p className="mt-6 text-xs leading-relaxed text-white/40">
-                Infrastructure-backed · tokenized links · operational data synced from Bryant Labs
-                delivery systems
+                Tokenized access · provisioned at onboarding · no self-serve sign-up
               </p>
             </GlassCard>
           </div>
