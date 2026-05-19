@@ -170,6 +170,12 @@ Additional auth guidance: `docs/ADMIN_AUTH.md`
 - Confirm `VITE_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
 - Check `/api/health` and `app_errors` for configuration warnings
 
+### CSP / Turnstile console warnings
+
+- Policy is defined in `src/config/contentSecurityPolicy.js` and synced to `vercel.json` via `npm run sync:csp` (runs automatically before `npm run build`)
+- Turnstile loads from a single build-injected script tag (not dynamic injection) to avoid CSP violations
+- Trusted Types are intentionally not enforced site-wide so third-party widgets stay compatible
+
 ### Admin login issues
 
 - Confirm `VITE_ADMIN_EMAIL` and `ADMIN_EMAIL` match approved mailbox
