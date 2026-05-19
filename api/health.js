@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { getEnvStatus } from "./_lib/envCheck.js"
+import { getEmailStatusForHealth } from "./_lib/email/config.js"
 
 const appName = "Bryant Labs"
 
@@ -22,7 +23,12 @@ export default async function handler(req, res) {
   }
 
   const envConfigured = getEnvStatus()
-  const ok = Object.values(envConfigured).every(Boolean)
+  const emailStatus = getEmailStatusForHealth()
+  const ok =
+    envConfigured.SUPABASE_URL &&
+    envConfigured.SUPABASE_ANON_KEY &&
+    envConfigured.TURNSTILE_SECRET_KEY &&
+    emailStatus.configured
   const statusCode = ok ? 200 : 503
 
   return res.status(statusCode).json({
@@ -31,6 +37,7 @@ export default async function handler(req, res) {
     timestamp: new Date().toISOString(),
     checks: {
       envConfigured,
+      email: emailStatus,
     },
     version: readAppVersion(),
   })

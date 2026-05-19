@@ -1,8 +1,12 @@
+import { getEmailConfig } from "./email/config.js"
 import { logAppError } from "./logError.js"
 
 const ENV_KEYS = [
+  "EMAIL_FROM",
+  "EMAIL_REPLY_TO",
   "EMAIL_USER",
   "EMAIL_PASSWORD",
+  "RESEND_API_KEY",
   "SUPABASE_URL",
   "SUPABASE_ANON_KEY",
   "CALENDLY_INTRO_URL",
@@ -22,9 +26,29 @@ function readEnvValue(key) {
 }
 
 export function getEnvStatus() {
-  return Object.fromEntries(
-    ENV_KEYS.map((key) => [key, Boolean(String(readEnvValue(key) ?? "").trim())]),
-  )
+  const email = getEmailConfig()
+
+  return {
+    ...Object.fromEntries(
+      ENV_KEYS.map((key) => [key, Boolean(String(readEnvValue(key) ?? "").trim())]),
+    ),
+    emailConfigured: email.isConfigured,
+    emailProvider: email.provider,
+  }
+}
+
+export function getTransactionalEmailMissingKeys() {
+  const email = getEmailConfig()
+
+  if (email.isConfigured) {
+    return []
+  }
+
+  if (email.provider === "resend") {
+    return ["RESEND_API_KEY"]
+  }
+
+  return ["EMAIL_USER", "EMAIL_PASSWORD"]
 }
 
 export function getMissingEnvKeys(keys = ENV_KEYS) {
@@ -56,25 +80,21 @@ export async function logMissingEnvForRoute({
 
 export const routeEnvRequirements = {
   "submit-intake": [
-    "EMAIL_USER",
-    "EMAIL_PASSWORD",
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY",
     "TURNSTILE_SECRET_KEY",
   ],
-  "send-intake-confirmation": ["EMAIL_USER", "EMAIL_PASSWORD"],
+  "send-intake-confirmation": [],
   "send-intro-link": [
-    "EMAIL_USER",
-    "EMAIL_PASSWORD",
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY",
     "CALENDLY_INTRO_URL",
   ],
   "request-workspace-access": [
-    "EMAIL_USER",
-    "EMAIL_PASSWORD",
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY",
     "TURNSTILE_SECRET_KEY",
   ],
+  "send-test-email": [],
+  "send-client-portal-link": ["SUPABASE_URL", "SUPABASE_ANON_KEY"],
 }

@@ -1,22 +1,12 @@
 import { createClient } from "@supabase/supabase-js"
-import nodemailer from "nodemailer"
+import { sendIntroLinkEmail } from "./_lib/email/flows.js"
+import { getEmailConfig } from "./_lib/email/config.js"
+import { verifyEmailTransport } from "./_lib/email/send.js"
 import { getServerAdminEmail, isServerApprovedAdminEmail } from "./_lib/adminIdentity.js"
 import { logMissingEnvForRoute, routeEnvRequirements } from "./_lib/envCheck.js"
 import { logAppError } from "./_lib/logError.js"
 
-const smtpHost = "mail.privateemail.com"
-const smtpPort = 587
-const introEmailSubject = "Schedule your Bryant Labs intro call"
 const isDevelopment = process.env.NODE_ENV !== "production"
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;")
-}
 
 function getApprovedAdminEmail() {
   return getServerAdminEmail()
@@ -116,60 +106,6 @@ function maskEmail(value) {
   }
 
   return `${email.slice(0, 2)}***${email.slice(atIndex)}`
-}
-
-function buildIntroEmailHtml({ fullName, calendlyUrl }) {
-  const greeting = escapeHtml(fullName || "there")
-  const safeCalendlyUrl = escapeHtml(calendlyUrl)
-
-  return `
-    <div style="font-family:Inter,Segoe UI,sans-serif;line-height:1.6;color:#111827;max-width:640px;">
-      <p style="margin:0 0 16px;">Hi ${greeting},</p>
-      <p style="margin:0 0 16px;">Thank you for sharing your project details with Bryant Labs.</p>
-      <p style="margin:0 0 16px;">We reviewed your intake and would like to schedule a short complimentary intro call to better understand your goals, timeline, and next steps.</p>
-      <p style="margin:0 0 16px;">You can choose a time here:<br><a href="${safeCalendlyUrl}">${safeCalendlyUrl}</a></p>
-      <p style="margin:0 0 16px;">This intro call is free and focused on fit, scope, and next steps. If deeper planning is needed, we’ll recommend a paid discovery or product strategy session afterward.</p>
-      <p style="margin:0;">— Bryant Labs</p>
-    </div>
-  `
-}
-
-function buildIntroEmailText({ fullName, calendlyUrl }) {
-  const greeting = fullName || "there"
-
-  return `Hi ${greeting},
-
-Thank you for sharing your project details with Bryant Labs.
-
-We reviewed your intake and would like to schedule a short complimentary intro call to better understand your goals, timeline, and next steps.
-
-You can choose a time here:
-${calendlyUrl}
-
-This intro call is free and focused on fit, scope, and next steps. If deeper planning is needed, we’ll recommend a paid discovery or product strategy session afterward.
-
-— Bryant Labs`
-}
-
-function createTransport() {
-  return nodemailer.createTransport({
-    host: smtpHost,
-    port: smtpPort,
-    secure: false,
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  })
-}
-
-function summarizeSmtpResponse(info) {
-  return {
-    messageId: info.messageId,
-    response: info.response,
-    accepted: info.accepted,
-    rejected: info.rejected,
-  }
 }
 
 function validateIntroPayload(payload) {
@@ -348,17 +284,14 @@ export default async function handler(req, res) {
       })
     }
 
-    const emailUser = String(process.env.EMAIL_USER ?? "").trim()
-    const emailPassword = String(process.env.EMAIL_PASSWORD ?? "").trim()
+    const emailConfig = getEmailConfig()
     const calendlyIntroUrl = String(process.env.CALENDLY_INTRO_URL ?? "").trim()
     const missingCriticalEnv = []
 
-    if (!emailUser) {
-      missingCriticalEnv.push("EMAIL_USER")
-    }
-
-    if (!emailPassword) {
-      missingCriticalEnv.push("EMAIL_PASSWORD")
+    if (!emailConfig.isConfigured) {
+      missingCriticalEnv.push(
+        emailConfig.provider === "resend" ? "RESEND_API_KEY" : "EMAIL_USER/EMAIL_PASSWORD",
+      )
     }
 
     if (!calendlyIntroUrl) {
@@ -372,42 +305,23 @@ export default async function handler(req, res) {
       })
     }
 
-    console.info("[Bryant Labs] send-intro-link provider initialization", {
-      provider: "smtp_nodemailer",
-      host: smtpHost,
-      port: smtpPort,
-      hasEmailUser: Boolean(emailUser),
-      hasEmailPassword: Boolean(emailPassword),
-      calendlyIntroUrl,
-      targetEmail: maskEmail(payload.email),
-      adminEmail: authResult.user?.email ?? null,
-    })
+    const transportCheck = await verifyEmailTransport()
 
-    const transporter = createTransport()
-    const fromAddress = `Bryant Labs <${emailUser}>`
-
-    try {
-      await transporter.verify()
-      console.info("[Bryant Labs] send-intro-link SMTP transport verified")
-    } catch (verifyError) {
-      console.error("[Bryant Labs] send-intro-link SMTP transport verify failed", {
-        error: serializeError(verifyError),
-      })
-
+    if (!transportCheck.ok) {
       await logAppError({
         source: "send-intro-link",
-        message: "SMTP transport verification failed before intro link dispatch.",
+        message: "Email transport verification failed before intro link dispatch.",
         details: {
-          reason: "smtp_verify_failed",
+          reason: "email_transport_verify_failed",
           leadId: payload.leadId,
           email: payload.email,
-          error: serializeError(verifyError),
+          transportCheck,
         },
       })
 
       return respondJson(res, 503, {
         error: "Email service is temporarily unavailable.",
-        ...devErrorPayload(verifyError),
+        ...devErrorPayload(transportCheck),
       })
     }
 
@@ -416,29 +330,18 @@ export default async function handler(req, res) {
       recipient: maskEmail(payload.email),
       calendlyIntroUrl,
       adminEmail: authResult.user?.email ?? null,
+      provider: emailConfig.provider,
     })
 
-    const info = await transporter.sendMail({
-      from: fromAddress,
-      replyTo: emailUser,
-      to: payload.email,
-      subject: introEmailSubject,
-      text: buildIntroEmailText({
-        fullName: payload.fullName,
-        calendlyUrl: calendlyIntroUrl,
-      }),
-      html: buildIntroEmailHtml({
-        fullName: payload.fullName,
-        calendlyUrl: calendlyIntroUrl,
-      }),
-    })
+    const sendResult = await sendIntroLinkEmail(payload, calendlyIntroUrl)
 
     console.info("[Bryant Labs] Intro link email sent successfully", {
       leadId: payload.leadId,
       recipient: maskEmail(payload.email),
       calendlyIntroUrl,
       adminEmail: authResult.user?.email ?? null,
-      smtp: summarizeSmtpResponse(info),
+      provider: sendResult.provider,
+      messageId: sendResult.messageId,
     })
 
     return respondJson(res, 200, {

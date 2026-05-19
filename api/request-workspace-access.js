@@ -3,7 +3,12 @@ import {
   readWorkspaceAccessPayload,
   sendWorkspaceAccessEmails,
 } from "./_lib/workspaceAccess.js"
-import { getMissingEnvKeys, routeEnvRequirements } from "./_lib/envCheck.js"
+import {
+  getMissingEnvKeys,
+  getTransactionalEmailMissingKeys,
+  routeEnvRequirements,
+} from "./_lib/envCheck.js"
+import { getEmailConfig } from "./_lib/email/config.js"
 import { logAppError } from "./_lib/logError.js"
 import {
   checkIntakeRateLimit,
@@ -59,7 +64,7 @@ function getConfigStatus() {
   return {
     missing,
     criticalMissing,
-    hasEmail: !getMissingEnvKeys(["EMAIL_USER", "EMAIL_PASSWORD"]).length,
+    hasEmail: getEmailConfig().isConfigured,
     hasTurnstileSecret: Boolean(String(process.env.TURNSTILE_SECRET_KEY ?? "").trim()),
     hasFrontendTurnstileSiteKey: Boolean(
       String(process.env.VITE_TURNSTILE_SITE_KEY ?? "").trim(),
@@ -258,7 +263,9 @@ async function handleRequestWorkspaceAccess(req, res) {
   })
 
   if (!config.hasEmail) {
-    logWorkspaceAccessError("config_missing", { missing: ["EMAIL_USER", "EMAIL_PASSWORD"] })
+    logWorkspaceAccessError("config_missing", {
+      missing: getTransactionalEmailMissingKeys(),
+    })
     await trackServerSiteEvent({
       eventName: "workspace_access_submitted",
       pagePath: "/client-login",

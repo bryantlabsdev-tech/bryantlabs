@@ -1,77 +1,4 @@
-import nodemailer from "nodemailer"
-
-const smtpHost = "mail.privateemail.com"
-const smtpPort = 587
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;")
-}
-
-function formatField(label, value) {
-  const safeValue = escapeHtml(value || "Not provided")
-  return `<p style="margin:0 0 12px;"><strong>${label}:</strong> ${safeValue}</p>`
-}
-
-function formatFieldIfValue(label, value) {
-  const trimmed = String(value ?? "").trim()
-
-  if (!trimmed) {
-    return ""
-  }
-
-  return formatField(label, trimmed)
-}
-
-function buildClientEmailHtml(payload) {
-  const greeting = escapeHtml(payload.fullName || "there")
-  const isQuick = String(payload.intakeStage ?? "").trim() === "quick"
-
-  const followUp = isQuick
-    ? `<p style="margin:0 0 16px;">If we need more detail for a useful estimate, we’ll ask targeted questions first—before suggesting paid discovery or strategy.</p>`
-    : `<p style="margin:0 0 16px;">Paid planning sessions are scheduled only after intake review. If you move forward with a build, those session fees are credited toward your project kickoff deposit.</p>`
-
-  return `
-    <div style="font-family:Inter,Segoe UI,sans-serif;line-height:1.6;color:#111827;max-width:640px;">
-      <p style="margin:0 0 16px;">Hi ${greeting},</p>
-      <p style="margin:0 0 16px;">Thank you for sending your project brief to Bryant Labs.</p>
-      <p style="margin:0 0 16px;">Our team will review what you shared and follow up by email with next steps. We typically respond within one to two business days.</p>
-      <p style="margin:0 0 16px;">If your project looks like a fit, we may suggest a short complimentary intro call—only when it helps align scope and sequencing.</p>
-      ${followUp}
-      <p style="margin:0 0 16px;">Development does not begin until proposal, milestones, and kickoff deposit are approved.</p>
-      <p style="margin:0;">— Bryant Labs</p>
-    </div>
-  `
-}
-
-function buildInternalEmailHtml(payload) {
-  return `
-    <div style="font-family:Inter,Segoe UI,sans-serif;line-height:1.6;color:#111827;max-width:720px;">
-      <h1 style="margin:0 0 16px;font-size:20px;">New Bryant Labs intake submitted</h1>
-      ${formatFieldIfValue("Intake stage", payload.intakeStage)}
-      ${formatFieldIfValue("Engagement shape", payload.intakeContext)}
-      ${formatField("Name", payload.fullName)}
-      ${formatField("Email", payload.email)}
-      ${formatFieldIfValue("Phone", payload.phone)}
-      ${formatField("Preferred next step", payload.planningSession)}
-      ${formatField("Project summary", payload.projectSummary)}
-      ${formatField("Platform", payload.platform)}
-      ${formatField("Budget range", payload.budgetRange)}
-      ${formatField("Timeline", payload.timeline)}
-      ${formatField("Company or brand", payload.company)}
-      ${formatField("Audience", payload.audience)}
-      ${formatField("Core features", payload.coreFeatures)}
-      ${formatField("Reference links", payload.referenceLinks)}
-      ${formatField("Additional notes", payload.additionalNotes)}
-      ${formatField("Submitted at", payload.submittedAt)}
-      ${formatField("Lead status", payload.leadStatus || "new")}
-    </div>
-  `
-}
+export { sendIntakeEmails } from "./email/flows.js"
 
 export function readIntakePayload(body) {
   const planningSession =
@@ -115,10 +42,6 @@ function omitUndefined(record) {
   )
 }
 
-/**
- * Columns included on the primary intake insert (canonical app shape).
- * CRM-only columns (last_contacted_at, next_follow_up_at, etc.) are never sent here.
- */
 export const INTAKE_CONSULTATION_LEADS_INSERT_COLUMNS = [
   "full_name",
   "email",
@@ -174,7 +97,6 @@ export function mapIntakePayloadToLeadRow(payload) {
   })
 }
 
-/** Intake without optional columns that older DBs often lack (phone, long text refs, Stripe mirror). */
 export function mapIntakePayloadToReducedLeadRow(payload) {
   return omitUndefined({
     full_name: payload.fullName,
@@ -194,7 +116,6 @@ export function mapIntakePayloadToReducedLeadRow(payload) {
   })
 }
 
-/** Ultra-narrow row for legacy schemas missing session / audience columns. */
 export function mapIntakePayloadToMinimalLeadRow(payload) {
   return omitUndefined({
     full_name: payload.fullName,
@@ -207,7 +128,6 @@ export function mapIntakePayloadToMinimalLeadRow(payload) {
   })
 }
 
-/** Last-resort capture: identity + summary only. */
 export function mapIntakePayloadToBareLeadRow(payload) {
   return omitUndefined({
     full_name: payload.fullName,
@@ -217,10 +137,6 @@ export function mapIntakePayloadToBareLeadRow(payload) {
   })
 }
 
-/**
- * Ordered insert attempts: fullest schema first, then progressively smaller
- * payloads when PostgREST reports missing / unknown columns (production drift).
- */
 export function buildIntakeInsertAttemptRows(payload) {
   const rows = []
   const seen = new Set()
@@ -249,105 +165,4 @@ export function buildIntakeInsertAttemptRows(payload) {
   add(mapIntakePayloadToBareLeadRow(payload))
 
   return rows
-}
-
-function createTransport() {
-  return nodemailer.createTransport({
-    host: smtpHost,
-    port: smtpPort,
-    secure: false,
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  })
-}
-
-function summarizeSmtpResponse(info) {
-  return {
-    messageId: info.messageId,
-    response: info.response,
-    accepted: info.accepted,
-    rejected: info.rejected,
-  }
-}
-
-async function sendTrackedEmail(transporter, { type, to, mailOptions }) {
-  console.info(`[Bryant Labs] Sending ${type} intake email`, {
-    type,
-    to,
-    from: mailOptions.from,
-    subject: mailOptions.subject,
-  })
-
-  try {
-    const info = await transporter.sendMail({
-      ...mailOptions,
-      to,
-    })
-
-    console.info(`[Bryant Labs] ${type} intake email sent successfully`, {
-      type,
-      to,
-      from: mailOptions.from,
-      subject: mailOptions.subject,
-      smtp: summarizeSmtpResponse(info),
-    })
-
-    return { success: true, info }
-  } catch (error) {
-    console.error(`[Bryant Labs] ${type} intake email failed`, {
-      type,
-      to,
-      from: mailOptions.from,
-      subject: mailOptions.subject,
-      error: error.message,
-    })
-
-    return { success: false, error }
-  }
-}
-
-export async function sendIntakeEmails(payload) {
-  const emailUser = process.env.EMAIL_USER
-  const emailPassword = process.env.EMAIL_PASSWORD
-
-  if (!emailUser || !emailPassword) {
-    throw new Error("Email service is not configured.")
-  }
-
-  const transporter = createTransport()
-  const fromAddress = `Bryant Labs <${emailUser}>`
-  const clientSubject =
-    String(payload.intakeStage ?? "").trim() === "quick"
-      ? "Your Bryant Labs brief was received"
-      : "Your Bryant Labs project intake was received"
-  const internalSubject = "New Bryant Labs intake submitted"
-
-  const clientResult = await sendTrackedEmail(transporter, {
-    type: "customer confirmation",
-    to: payload.email,
-    mailOptions: {
-      from: fromAddress,
-      replyTo: emailUser,
-      subject: clientSubject,
-      html: buildClientEmailHtml(payload),
-    },
-  })
-
-  const internalResult = await sendTrackedEmail(transporter, {
-    type: "internal notification",
-    to: emailUser,
-    mailOptions: {
-      from: fromAddress,
-      replyTo: payload.email,
-      subject: internalSubject,
-      html: buildInternalEmailHtml(payload),
-    },
-  })
-
-  return {
-    customerConfirmationSent: clientResult.success,
-    internalNotificationSent: internalResult.success,
-  }
 }

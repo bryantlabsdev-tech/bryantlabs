@@ -1,12 +1,10 @@
 import crypto from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
-import nodemailer from "nodemailer"
+import { getEmailConfig } from "./_lib/email/config.js"
+import { sendPortalLinkEmail } from "./_lib/email/flows.js"
+import { verifyEmailTransport } from "./_lib/email/send.js"
 import { getServerAdminEmail, isServerApprovedAdminEmail } from "./_lib/adminIdentity.js"
 import { logAppError } from "./_lib/logError.js"
-
-const smtpHost = "mail.privateemail.com"
-const smtpPort = 587
-const emailSubject = "Your BryantLabs Client Portal Access"
 const isDevelopment = process.env.NODE_ENV !== "production"
 
 function serializeError(error) {
@@ -77,18 +75,6 @@ function getServiceSupabaseConfig() {
   }
 }
 
-function createSmtpTransport() {
-  return nodemailer.createTransport({
-    host: smtpHost,
-    port: smtpPort,
-    secure: false,
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  })
-}
-
 function generatePortalToken(length = 32) {
   const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
   const bytes = crypto.randomBytes(length)
@@ -121,52 +107,6 @@ function getPortalBaseUrl(req) {
     inferBaseUrlFromRequest(req) ||
     "https://bryantlabs.dev"
   )
-}
-
-function buildPortalEmailText({ fullName, portalUrl }) {
-  const greeting = fullName || "there"
-  return `Hi ${greeting},
-
-Your BryantLabs workspace is now available.
-
-Use your secure portal link:
-${portalUrl}
-
-Inside your workspace you can review project updates, milestone progress, payment tracking, and next actions as we coordinate delivery.
-
-If you need support or onboarding assistance, reply to this email and our team will help.
-
-— Bryant Labs
-projects@bryantlabs.dev`
-}
-
-function buildPortalEmailHtml({ fullName, portalUrl }) {
-  const greeting = String(fullName || "there")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-  const safePortalUrl = String(portalUrl)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-
-  return `
-    <div style="font-family:Inter,Segoe UI,sans-serif;line-height:1.65;color:#111827;max-width:640px;">
-      <p style="margin:0 0 16px;">Hi ${greeting},</p>
-      <p style="margin:0 0 16px;">Your BryantLabs workspace is now available.</p>
-      <p style="margin:0 0 16px;">
-        Use your secure portal link:<br />
-        <a href="${safePortalUrl}">${safePortalUrl}</a>
-      </p>
-      <p style="margin:0 0 16px;">
-        Inside your workspace you can review project updates, milestone progress, payment tracking, and next actions as we coordinate delivery.
-      </p>
-      <p style="margin:0 0 16px;">
-        If you need support or onboarding assistance, reply to this email and our team will help.
-      </p>
-      <p style="margin:0;">— Bryant Labs<br />projects@bryantlabs.dev</p>
-    </div>
-  `
 }
 
 async function verifyAdminRequest(req) {
@@ -226,10 +166,9 @@ export default async function handler(req, res) {
       return respondJson(res, 400, { error: "Missing leadId." })
     }
 
-    const emailUser = String(process.env.EMAIL_USER ?? "").trim()
-    const emailPassword = String(process.env.EMAIL_PASSWORD ?? "").trim()
+    const emailConfig = getEmailConfig()
     const { url, serviceRoleKey } = getServiceSupabaseConfig()
-    if (!emailUser || !emailPassword || !url || !serviceRoleKey) {
+    if (!emailConfig.isConfigured || !url || !serviceRoleKey) {
       return respondJson(res, 503, {
         error: "Portal email service is not configured.",
       })
@@ -287,21 +226,19 @@ export default async function handler(req, res) {
     const portalBaseUrl = getPortalBaseUrl(req)
     const portalUrl = `${portalBaseUrl}/portal/${token}`
 
-    const transport = createSmtpTransport()
-    await transport.verify()
-    await transport.sendMail({
-      from: `Bryant Labs <${emailUser}>`,
-      replyTo: emailUser,
-      to: clientEmail,
-      subject: emailSubject,
-      text: buildPortalEmailText({
-        fullName: lead.full_name,
-        portalUrl,
-      }),
-      html: buildPortalEmailHtml({
-        fullName: lead.full_name,
-        portalUrl,
-      }),
+    const transportCheck = await verifyEmailTransport()
+
+    if (!transportCheck.ok) {
+      return respondJson(res, 503, {
+        error: "Email service is temporarily unavailable.",
+        ...devErrorPayload(transportCheck),
+      })
+    }
+
+    const sendResult = await sendPortalLinkEmail({
+      fullName: lead.full_name,
+      email: clientEmail,
+      portalUrl,
     })
 
     const activityNow = new Date().toISOString()
@@ -331,6 +268,8 @@ export default async function handler(req, res) {
       sender: auth.user?.email ?? null,
       portalEnabled: true,
       tokenPrefix: token.slice(0, 8),
+      provider: sendResult.provider,
+      messageId: sendResult.messageId,
     })
 
     return respondJson(res, 200, {
