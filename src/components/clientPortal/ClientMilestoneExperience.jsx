@@ -1,5 +1,10 @@
 import { motion } from "framer-motion"
-import { Check, CreditCard, FileText, Mail, MessageSquare } from "lucide-react"
+import { Check, CreditCard, FileText, Mail, MessageSquare, Shield, User } from "lucide-react"
+import { ProgressBar } from "./ClientPortalShell"
+import {
+  formatRelativeTime,
+  getMilestoneProgressPercent,
+} from "./clientPortalWorkspaceModel"
 import { siteSeo } from "../../config/seo"
 import {
   getMilestoneDeliveryLabel,
@@ -306,6 +311,66 @@ function ClientMilestoneCard({ milestone, index, milestones, clientName, company
         </span>
       </div>
 
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-white/50">
+        <span className="inline-flex items-center gap-1 text-white/70">
+          <User className="h-3 w-3" />
+          Bryant Labs Delivery
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Shield className="h-3 w-3 text-indigo-300/80" />
+          Approval:{" "}
+          {status === "awaiting_client_review"
+            ? "Pending"
+            : ["approved", "payment_requested", "payment_submitted", "payment_verified", "completed"].includes(
+                  status,
+                )
+              ? "Complete"
+              : "—"}
+        </span>
+        <span>{milestone.deliverable_note ? "1 deliverable" : "0 deliverables"}</span>
+      </div>
+
+      <div className="mt-3">
+        <div className="mb-1 flex items-center justify-between text-[10px] text-white/45">
+          <span>Phase completion</span>
+          <span className="font-medium text-white/75">{getMilestoneProgressPercent(status)}%</span>
+        </div>
+        <ProgressBar percent={getMilestoneProgressPercent(status)} />
+      </div>
+
+      <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+        {milestone.started_at ? (
+          <li className="rounded-lg border border-white/[0.08] bg-black/20 px-2.5 py-1.5 text-[10px] text-white/55">
+            <span className="text-white/40">Started · </span>
+            {formatRelativeTime(milestone.started_at)}
+          </li>
+        ) : null}
+        {milestone.delivered_at ? (
+          <li className="rounded-lg border border-white/[0.08] bg-black/20 px-2.5 py-1.5 text-[10px] text-white/55">
+            <span className="text-white/40">Delivered · </span>
+            {formatRelativeTime(milestone.delivered_at)}
+          </li>
+        ) : null}
+        {milestone.approved_at ? (
+          <li className="rounded-lg border border-white/[0.08] bg-black/20 px-2.5 py-1.5 text-[10px] text-white/55">
+            <span className="text-white/40">Approved · </span>
+            {formatRelativeTime(milestone.approved_at)}
+          </li>
+        ) : null}
+        {milestone.paid_at ? (
+          <li className="rounded-lg border border-white/[0.08] bg-black/20 px-2.5 py-1.5 text-[10px] text-white/55">
+            <span className="text-white/40">Paid · </span>
+            {formatRelativeTime(milestone.paid_at)}
+          </li>
+        ) : null}
+        {milestone.completed_at ? (
+          <li className="rounded-lg border border-white/[0.08] bg-black/20 px-2.5 py-1.5 text-[10px] text-white/55">
+            <span className="text-white/40">Completed · </span>
+            {formatRelativeTime(milestone.completed_at)}
+          </li>
+        ) : null}
+      </ul>
+
       <ClientMilestoneTimeline status={status} />
 
       <div className={`mt-3 rounded-2xl border px-3 py-2.5 ${guidanceToneClass}`}>
@@ -459,9 +524,10 @@ export function ClientMilestonesPanel({
 }) {
   return (
     <SurfaceCard delay={0.27} className="mt-4">
-      <p className="text-xs uppercase tracking-[0.18em] text-white/45">Milestones</p>
-      <p className="mt-2 text-sm text-white/65">
-        Each card shows where you are, what happens next, and actions you can take.
+      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-200/70">Delivery ledger</p>
+      <h2 className="mt-1 text-base font-semibold text-white">Milestone operations</h2>
+      <p className="mt-2 text-xs text-white/55">
+        Progress, timestamps, approval state, and payment status for each delivery phase.
       </p>
       {milestoneNotes !== milestoneNotesFallback ? (
         <p className="mt-4 whitespace-pre-wrap rounded-2xl border border-white/10 bg-black/20 p-3 text-sm leading-relaxed text-white/80">
