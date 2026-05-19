@@ -225,6 +225,30 @@ function getSupabaseServiceKey() {
   )
 }
 
+function getMissingEnvKeys() {
+  const missing = []
+  if (!getSupabaseServerUrl()) {
+    missing.push("SUPABASE_URL|VITE_SUPABASE_URL")
+  }
+  if (!getSupabaseServiceKey()) {
+    missing.push("SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_KEY")
+  }
+  return missing
+}
+
+function getSupabaseProjectRef(url) {
+  const text = String(url ?? "").trim()
+  if (!text) {
+    return ""
+  }
+  try {
+    const parsed = new URL(text)
+    return parsed.hostname.split(".")[0] || ""
+  } catch {
+    return ""
+  }
+}
+
 function getServiceSupabaseClient() {
   const url = getSupabaseServerUrl()
   const serviceRoleKey = getSupabaseServiceKey()
@@ -308,6 +332,27 @@ async function queryPortalLeadWithFallback({
   }
 }
 
+async function runSupabaseConnectionCheck(supabase) {
+  try {
+    const { error } = await supabase.from("consultation_leads").select("id").limit(1)
+    if (error) {
+      return { ok: false, error }
+    }
+    return { ok: true, error: null }
+  } catch (error) {
+    return { ok: false, error }
+  }
+}
+
+function respondError(res, status, { message, code, requestId }) {
+  return res.status(status).json({
+    error: message,
+    code,
+    debug_code: code,
+    request_id: requestId,
+  })
+}
+
 export default async function handler(req, res) {
   const requestId =
     String(req.headers["x-request-id"] || "").trim() ||
@@ -325,6 +370,8 @@ export default async function handler(req, res) {
     const runtimeInfo = {
       hasSupabaseUrl: Boolean(url),
       hasServiceKey: Boolean(serviceKey),
+      missingEnvKeys: getMissingEnvKeys(),
+      supabaseProjectRef: getSupabaseProjectRef(url) || null,
       serviceKeyPrefix: keyPrefix(serviceKey),
       serviceKeyRole: decodeJwtRole(serviceKey),
       vercelEnv: process.env.VERCEL_ENV || "unknown",
@@ -339,7 +386,11 @@ export default async function handler(req, res) {
     })
 
     if (!token || token.length < 24) {
-      return res.status(404).json({ error: "Portal not available", code: "portal_not_available" })
+      return respondError(res, 404, {
+        message: "Portal not available",
+        code: "portal_not_available",
+        requestId,
+      })
     }
 
     if (!url || !serviceKey) {
@@ -347,9 +398,10 @@ export default async function handler(req, res) {
         requestId,
         runtimeInfo,
       })
-      return res.status(503).json({
-        error: "Portal service is not configured.",
+      return respondError(res, 503, {
+        message: "Portal service is not configured.",
         code: "portal_config_missing",
+        requestId,
       })
     }
 
@@ -366,11 +418,20 @@ export default async function handler(req, res) {
         requestId,
         runtimeInfo,
       })
-      return res.status(503).json({
-        error: "Portal service is not configured.",
+      return respondError(res, 503, {
+        message: "Portal service is not configured.",
         code: "portal_config_missing",
+        requestId,
       })
     }
+
+    const connectionCheck = await runSupabaseConnectionCheck(supabase)
+    console.info("[Bryant Labs] client-portal supabase connection check", {
+      requestId,
+      ok: connectionCheck.ok,
+      error: connectionCheck.error ? serializeError(connectionCheck.error) : null,
+      runtimeInfo,
+    })
 
     const { data, error, attemptedFields } = await queryPortalLeadWithFallback({
       supabase,
@@ -396,15 +457,17 @@ export default async function handler(req, res) {
       })
 
       if (isPermissionIssue) {
-        return res.status(503).json({
-          error: "Portal service is temporarily unavailable.",
+        return respondError(res, 503, {
+          message: "Portal service is temporarily unavailable.",
           code: "portal_permission_issue",
+          requestId,
         })
       }
 
-      return res.status(500).json({
-        error: "Portal is temporarily unavailable.",
+      return respondError(res, 500, {
+        message: "Portal is temporarily unavailable.",
         code: "portal_query_failed",
+        requestId,
       })
     }
 
@@ -416,7 +479,11 @@ export default async function handler(req, res) {
     })
 
     if (!data || isPortalExpired(data)) {
-      return res.status(404).json({ error: "Portal not available", code: "portal_not_available" })
+      return respondError(res, 404, {
+        message: "Portal not available",
+        code: "portal_not_available",
+        requestId,
+      })
     }
 
     return res.status(200).json({ lead: toClientSafeLeadRow(data) })
@@ -425,9 +492,10 @@ export default async function handler(req, res) {
       requestId,
       error: serializeError(error),
     })
-    return res.status(500).json({
-      error: "Portal is temporarily unavailable.",
+    return respondError(res, 500, {
+      message: "Portal is temporarily unavailable.",
       code: "portal_unhandled_failure",
+      requestId,
     })
   }
 }
