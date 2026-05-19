@@ -57,17 +57,39 @@ const DEPOSIT_STATUS_LABELS = {
 }
 
 const MILESTONE_STATUS_LABELS = {
-  pending: "Payment Pending",
-  due: "Next Payment Due",
-  paid: "Paid",
+  draft: "Draft",
+  in_progress: "In Progress",
+  awaiting_client_review: "Awaiting Client Review",
+  approved: "Approved",
+  payment_requested: "Payment Due",
+  payment_submitted: "Payment Submitted",
+  payment_verified: "Payment Verified",
   completed: "Completed",
+  blocked: "Blocked",
 }
 
 const MILESTONE_PAYMENT_STATUS_LABELS = {
-  pending: "Pending",
-  due: "Due",
-  paid: "Paid",
+  draft: "Not Requested",
+  in_progress: "Not Requested",
+  awaiting_client_review: "Not Requested",
+  approved: "Ready for Payment",
+  payment_requested: "Payment Due",
+  payment_submitted: "Payment Submitted",
+  payment_verified: "Payment Verified",
+  completed: "Payment Verified",
+  blocked: "Blocked",
+}
+
+const MILESTONE_DELIVERY_STATUS_LABELS = {
+  draft: "Work Not Started",
+  in_progress: "In Progress",
+  awaiting_client_review: "Pending Client Review",
+  approved: "Approved",
+  payment_requested: "Approved",
+  payment_submitted: "Approved",
+  payment_verified: "Approved",
   completed: "Completed",
+  blocked: "Blocked",
 }
 
 function toNumberOrNull(value) {
@@ -93,12 +115,17 @@ function normalizeClientMilestones(value) {
       title: String(entry?.title ?? "").trim(),
       description: String(entry?.description ?? "").trim(),
       amount: toNumberOrNull(entry?.amount) ?? 0,
-      status: String(entry?.status ?? "pending").trim().toLowerCase() || "pending",
-      status_label: getLabel(entry?.status, MILESTONE_STATUS_LABELS, "Payment Pending"),
+      status: String(entry?.status ?? "draft").trim().toLowerCase() || "draft",
+      status_label: getLabel(entry?.status, MILESTONE_STATUS_LABELS, "Draft"),
+      payment_stage_label: getLabel(entry?.status, MILESTONE_PAYMENT_STATUS_LABELS, "Not Requested"),
+      delivery_stage_label: getLabel(entry?.status, MILESTONE_DELIVERY_STATUS_LABELS, "Work Not Started"),
       due_date: String(entry?.due_date ?? "").trim() || null,
       deliverable_note: String(entry?.deliverable_note ?? "").trim() || null,
       client_visible: entry?.client_visible !== false,
       sort_order: toNumberOrNull(entry?.sort_order) ?? index + 1,
+      started_at: String(entry?.started_at ?? "").trim() || null,
+      delivered_at: String(entry?.delivered_at ?? "").trim() || null,
+      approved_at: String(entry?.approved_at ?? "").trim() || null,
       completed_at: String(entry?.completed_at ?? "").trim() || null,
       paid_at: String(entry?.paid_at ?? "").trim() || null,
     }))

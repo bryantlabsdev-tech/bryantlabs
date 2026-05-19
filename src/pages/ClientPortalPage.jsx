@@ -21,10 +21,15 @@ const PAGE_TITLE = "Client Portal | Bryant Labs"
 const PAGE_DESCRIPTION = "Secure Bryant Labs project portal."
 const FALLBACK_CALENDLY_URL = import.meta.env.VITE_CALENDLY_INTRO_URL?.trim() ?? ""
 const MILESTONE_STATUS_LABELS = {
-  pending: "Payment Pending",
-  due: "Next Payment Due",
-  paid: "Paid",
+  draft: "Draft",
+  in_progress: "In Progress",
+  awaiting_client_review: "Awaiting Client Review",
+  approved: "Approved",
+  payment_requested: "Payment Due",
+  payment_submitted: "Payment Submitted",
+  payment_verified: "Payment Verified",
   completed: "Completed",
+  blocked: "Blocked",
 }
 const PORTAL_STEPS = [
   "Intake Submitted",
@@ -538,6 +543,14 @@ export default function ClientPortalPage() {
                     <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] text-white/70">
                       {getStatusLabel(milestone.status, MILESTONE_STATUS_LABELS, "Payment Pending")}
                     </span>
+                  </div>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <p className="text-[11px] text-cyan-100/80">
+                      Payment: {formatMaybe(milestone.payment_stage_label, "Not Requested")}
+                    </p>
+                    <p className="text-[11px] text-indigo-100/80">
+                      Delivery: {formatMaybe(milestone.delivery_stage_label, "Work Not Started")}
+                    </p>
                   </div>
                   {milestone.description ? (
                     <p className="mt-2 text-xs leading-relaxed text-white/65">{milestone.description}</p>

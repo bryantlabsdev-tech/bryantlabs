@@ -18,7 +18,17 @@ export const PAYMENT_STATUS_LABELS = {
   overdue: "Overdue",
 }
 
-export const MILESTONE_STATUS_VALUES = ["pending", "due", "paid", "completed"]
+export const MILESTONE_STATUS_VALUES = [
+  "draft",
+  "in_progress",
+  "awaiting_client_review",
+  "approved",
+  "payment_requested",
+  "payment_submitted",
+  "payment_verified",
+  "completed",
+  "blocked",
+]
 export const DEPOSIT_STATUS_VALUES = ["pending", "due", "paid"]
 export const DEPOSIT_STATUS_LABELS = {
   pending: "Deposit Pending",
@@ -26,10 +36,65 @@ export const DEPOSIT_STATUS_LABELS = {
   paid: "Deposit Paid",
 }
 export const MILESTONE_PAYMENT_STATUS_LABELS = {
-  pending: "Pending",
-  due: "Due",
-  paid: "Paid",
+  draft: "Not Requested",
+  in_progress: "Not Requested",
+  awaiting_client_review: "Not Requested",
+  approved: "Ready for Payment",
+  payment_requested: "Payment Due",
+  payment_submitted: "Payment Submitted",
+  payment_verified: "Payment Verified",
+  completed: "Payment Verified",
+  blocked: "Blocked",
+}
+
+export const MILESTONE_LIFECYCLE_LABELS = {
+  draft: "Draft",
+  in_progress: "In Progress",
+  awaiting_client_review: "Awaiting Client Review",
+  approved: "Approved",
+  payment_requested: "Payment Requested",
+  payment_submitted: "Payment Submitted",
+  payment_verified: "Payment Verified",
   completed: "Completed",
+  blocked: "Blocked",
+}
+
+export const MILESTONE_DELIVERY_STAGE_LABELS = {
+  draft: "Work Not Started",
+  in_progress: "In Progress",
+  awaiting_client_review: "Pending Client Review",
+  approved: "Approved",
+  payment_requested: "Approved",
+  payment_submitted: "Approved",
+  payment_verified: "Approved",
+  completed: "Completed",
+  blocked: "Blocked",
+}
+
+const LEGACY_STATUS_ALIAS = {
+  pending: "draft",
+  due: "payment_requested",
+  paid: "payment_verified",
+}
+
+const ALLOWED_TRANSITIONS = {
+  draft: ["in_progress", "blocked"],
+  in_progress: ["awaiting_client_review", "blocked"],
+  awaiting_client_review: ["approved", "in_progress", "blocked"],
+  approved: ["payment_requested", "blocked"],
+  payment_requested: ["payment_submitted", "blocked"],
+  payment_submitted: ["payment_verified", "payment_requested", "blocked"],
+  payment_verified: ["completed", "blocked"],
+  completed: ["in_progress", "blocked"],
+  blocked: [
+    "draft",
+    "in_progress",
+    "awaiting_client_review",
+    "approved",
+    "payment_requested",
+    "payment_submitted",
+    "payment_verified",
+  ],
 }
 
 export function toNumberOrNull(value) {
@@ -63,6 +128,14 @@ export function getStatusLabel(value, labels, fallback = "Pending") {
   return labels[key] ?? fallback
 }
 
+export function normalizeMilestoneStatus(value) {
+  const key = String(value ?? "")
+    .trim()
+    .toLowerCase()
+  const mapped = LEGACY_STATUS_ALIAS[key] ?? key
+  return MILESTONE_STATUS_VALUES.includes(mapped) ? mapped : "draft"
+}
+
 export function normalizeMilestones(value) {
   if (!Array.isArray(value)) {
     return []
@@ -73,22 +146,131 @@ export function normalizeMilestones(value) {
     title: String(entry?.title ?? "").trim(),
     description: String(entry?.description ?? "").trim(),
     amount: toNumberOrNull(entry?.amount) ?? 0,
-    status: MILESTONE_STATUS_VALUES.includes(String(entry?.status ?? "").toLowerCase())
-      ? String(entry.status).toLowerCase()
-      : "pending",
+    status: normalizeMilestoneStatus(entry?.status),
     due_date: String(entry?.due_date ?? "").trim() || null,
     deliverable_note: String(entry?.deliverable_note ?? "").trim() || null,
     client_visible: entry?.client_visible !== false,
     sort_order: toNumberOrNull(entry?.sort_order) ?? index + 1,
+    started_at: String(entry?.started_at ?? "").trim() || null,
+    delivered_at: String(entry?.delivered_at ?? "").trim() || null,
+    approved_at: String(entry?.approved_at ?? "").trim() || null,
     completed_at: String(entry?.completed_at ?? "").trim() || null,
     paid_at: String(entry?.paid_at ?? "").trim() || null,
   }))
 }
 
+export function getMilestoneLifecycleLabel(status) {
+  return getStatusLabel(status, MILESTONE_LIFECYCLE_LABELS, "Draft")
+}
+
+export function getMilestonePaymentLabel(status) {
+  return getStatusLabel(status, MILESTONE_PAYMENT_STATUS_LABELS, "Not Requested")
+}
+
+export function getMilestoneDeliveryLabel(status) {
+  return getStatusLabel(status, MILESTONE_DELIVERY_STAGE_LABELS, "Work Not Started")
+}
+
+export function isMilestoneLocked(status) {
+  return normalizeMilestoneStatus(status) === "completed"
+}
+
+export function canTransitionMilestone({ fromStatus, toStatus, depositStatus = "pending" }) {
+  const from = normalizeMilestoneStatus(fromStatus)
+  const to = normalizeMilestoneStatus(toStatus)
+  if (from === to) {
+    return { ok: true, reason: "" }
+  }
+  const allowed = ALLOWED_TRANSITIONS[from] ?? []
+  if (!allowed.includes(to)) {
+    return { ok: false, reason: `Invalid transition from ${getMilestoneLifecycleLabel(from)} to ${getMilestoneLifecycleLabel(to)}.` }
+  }
+  if (to === "in_progress" && String(depositStatus ?? "").toLowerCase() !== "paid") {
+    return { ok: false, reason: "Start deposit must be paid before work can begin." }
+  }
+  return { ok: true, reason: "" }
+}
+
+export function applyMilestoneTransition({
+  milestone,
+  toStatus,
+  depositStatus = "pending",
+  nowIso = new Date().toISOString(),
+}) {
+  const to = normalizeMilestoneStatus(toStatus)
+  const check = canTransitionMilestone({
+    fromStatus: milestone?.status,
+    toStatus: to,
+    depositStatus,
+  })
+  if (!check.ok) {
+    return { ok: false, reason: check.reason, milestone }
+  }
+
+  const next = {
+    ...milestone,
+    status: to,
+    started_at: milestone?.started_at || null,
+    delivered_at: milestone?.delivered_at || null,
+    approved_at: milestone?.approved_at || null,
+    paid_at: milestone?.paid_at || null,
+    completed_at: milestone?.completed_at || null,
+  }
+
+  if (to === "in_progress") {
+    next.started_at = next.started_at || nowIso
+    next.completed_at = null
+  }
+  if (to === "awaiting_client_review") {
+    next.started_at = next.started_at || nowIso
+    next.delivered_at = next.delivered_at || nowIso
+  }
+  if (to === "approved") {
+    next.started_at = next.started_at || nowIso
+    next.delivered_at = next.delivered_at || nowIso
+    next.approved_at = next.approved_at || nowIso
+  }
+  if (to === "payment_requested") {
+    next.started_at = next.started_at || nowIso
+    next.delivered_at = next.delivered_at || nowIso
+    next.approved_at = next.approved_at || nowIso
+  }
+  if (to === "payment_submitted") {
+    next.started_at = next.started_at || nowIso
+    next.delivered_at = next.delivered_at || nowIso
+    next.approved_at = next.approved_at || nowIso
+  }
+  if (to === "payment_verified") {
+    next.started_at = next.started_at || nowIso
+    next.delivered_at = next.delivered_at || nowIso
+    next.approved_at = next.approved_at || nowIso
+    next.paid_at = next.paid_at || nowIso
+  }
+  if (to === "completed") {
+    next.started_at = next.started_at || nowIso
+    next.delivered_at = next.delivered_at || nowIso
+    next.approved_at = next.approved_at || nowIso
+    next.paid_at = next.paid_at || nowIso
+    next.completed_at = next.completed_at || nowIso
+  }
+  if (to === "draft") {
+    next.started_at = null
+    next.delivered_at = null
+    next.approved_at = null
+    next.paid_at = null
+    next.completed_at = null
+  }
+  if (to === "blocked") {
+    next.completed_at = null
+  }
+
+  return { ok: true, reason: "", milestone: next }
+}
+
 export function recalculateAmountPaid({ milestones, depositStatus = "pending", depositAmount = 0 }) {
   const normalizedMilestones = normalizeMilestones(milestones)
   const paidMilestoneTotal = normalizedMilestones
-    .filter((milestone) => ["paid", "completed"].includes(milestone.status))
+    .filter((milestone) => ["payment_verified", "completed"].includes(milestone.status))
     .reduce((sum, milestone) => sum + (toNumberOrNull(milestone.amount) ?? 0), 0)
 
   const includeDeposit = String(depositStatus ?? "").toLowerCase() === "paid"
@@ -100,14 +282,18 @@ export function deriveCurrentMilestone(milestones) {
   const normalizedMilestones = normalizeMilestones(milestones).sort(
     (a, b) => a.sort_order - b.sort_order,
   )
-  const due = normalizedMilestones.find((milestone) => milestone.status === "due")
-  if (due?.title) {
-    return due.title
+  const active = normalizedMilestones.find((milestone) =>
+    ["in_progress", "awaiting_client_review", "approved", "payment_requested", "payment_submitted", "payment_verified"].includes(
+      milestone.status,
+    ),
+  )
+  if (active?.title) {
+    return active.title
   }
 
-  const pending = normalizedMilestones.find((milestone) => milestone.status === "pending")
-  if (pending?.title) {
-    return pending.title
+  const draft = normalizedMilestones.find((milestone) => milestone.status === "draft")
+  if (draft?.title) {
+    return draft.title
   }
 
   const completed = normalizedMilestones.find((milestone) => milestone.status === "completed")
@@ -122,9 +308,25 @@ export function findNextPaymentDue(milestones) {
   return (
     normalizeMilestones(milestones)
       .sort((a, b) => a.sort_order - b.sort_order)
-      .find((milestone) => milestone.client_visible && ["pending", "due"].includes(milestone.status)) ||
+      .find((milestone) =>
+        milestone.client_visible && ["payment_requested", "payment_submitted"].includes(milestone.status),
+      ) ||
     null
   )
+}
+
+export function deriveMilestoneProgress(milestones) {
+  const list = normalizeMilestones(milestones).filter((milestone) => milestone.client_visible)
+  const total = list.length
+  if (total === 0) {
+    return { total: 0, completed: 0, percent: 0 }
+  }
+  const completed = list.filter((milestone) => milestone.status === "completed").length
+  return {
+    total,
+    completed,
+    percent: Math.round((completed / total) * 100),
+  }
 }
 
 export function validateMilestonePaymentModel({
@@ -133,6 +335,7 @@ export function validateMilestonePaymentModel({
   depositStatus = "pending",
   amountPaid,
   milestones,
+  projectStatus = "",
 }) {
   const errors = []
   const warnings = []
@@ -161,6 +364,12 @@ export function validateMilestonePaymentModel({
   if (total != null && paid > total) {
     errors.push("Amount paid cannot exceed project investment.")
   }
+  if (
+    String(projectStatus ?? "").toLowerCase() === "active_build" &&
+    normalizedDepositStatus !== "paid"
+  ) {
+    warnings.push("Project is set to Active Build but deposit is not marked paid.")
+  }
 
   for (const milestone of normalizedMilestones) {
     if (!MILESTONE_STATUS_VALUES.includes(milestone.status)) {
@@ -171,6 +380,34 @@ export function validateMilestonePaymentModel({
     }
     if (!milestone.title) {
       warnings.push("One or more milestones are missing a title.")
+    }
+    if (
+      ["payment_verified", "completed"].includes(milestone.status) &&
+      !String(milestone.paid_at ?? "").trim()
+    ) {
+      warnings.push(`"${milestone.title || "Untitled milestone"}" is paid but missing paid timestamp.`)
+    }
+    if (
+      ["awaiting_client_review", "approved", "payment_requested", "payment_submitted", "payment_verified", "completed"].includes(
+        milestone.status,
+      ) &&
+      !String(milestone.started_at ?? "").trim()
+    ) {
+      warnings.push(`"${milestone.title || "Untitled milestone"}" appears delivered/approved without work started timestamp.`)
+    }
+    if (
+      ["approved", "payment_requested", "payment_submitted", "payment_verified", "completed"].includes(
+        milestone.status,
+      ) &&
+      !String(milestone.delivered_at ?? "").trim()
+    ) {
+      warnings.push(`"${milestone.title || "Untitled milestone"}" is approved/payment-stage without delivered timestamp.`)
+    }
+    if (
+      ["payment_requested", "payment_submitted", "payment_verified", "completed"].includes(milestone.status) &&
+      !String(milestone.approved_at ?? "").trim()
+    ) {
+      warnings.push(`"${milestone.title || "Untitled milestone"}" entered payment flow without approval timestamp.`)
     }
   }
 
@@ -195,6 +432,7 @@ export function validateMilestonePaymentModel({
     depositAmount: calculateDepositAmount(total, percent),
     remainingBalance,
     nextPaymentDue: findNextPaymentDue(normalizedMilestones),
+    progress: deriveMilestoneProgress(normalizedMilestones),
     suggestedAmountPaid: recalculateAmountPaid({
       milestones: normalizedMilestones,
       depositStatus: normalizedDepositStatus,
