@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Check, Mail, Send } from "lucide-react"
 import { introCallSchedulingCopy, introCallTitle } from "../../config/scheduling"
 import {
+  getPlatformHintForProjectType,
+  getProjectSummaryPlaceholder,
+  intakeBudgetFieldLabel,
+  intakeBudgetOptions,
   intakeContextOptions,
   intakeSubmitCta,
+  landingIntakeDescription,
+  landingIntakeMobileLead,
+  landingIntakeTitle,
   sessionCreditCopy,
   sessionIntakeContextDescription,
   sessionIntakeContextTitle,
   sessionIntakeExpectationsCopy,
-  sessionIntakeReciprocalCopy,
-  sessionIntakeSectionDescription,
-  sessionIntakeSectionEyebrow,
-  sessionIntakeSectionTitle,
   sessionPathAfterBriefLines,
   sessionPostSuccessFooterHint,
   sessionPostSuccessIntro,
@@ -24,6 +27,7 @@ import {
   sessionSidebarWhatNextTitle,
   sessionSuccessMessage,
   sessionTurnstileHelperCopy,
+  sessionIntakeSectionEyebrow,
   stageOneSessionPayload,
 } from "../../data/sessions"
 import { sectionSurface } from "../../lib/sectionSurfaces"
@@ -35,29 +39,9 @@ import { trackIntakeStarted } from "../../lib/analytics"
 import Button from "../ui/Button"
 import TurnstileWidget from "../ui/TurnstileWidget"
 import { isTurnstileConfigured } from "../../lib/turnstileConfig"
-import { FormField, FormOptionGroup, FormSection, FormTextarea } from "../ui/FormField"
+import { FormCollapsibleSelect, FormField, FormSection, FormTextarea } from "../ui/FormField"
 import GlassCard from "../ui/GlassCard"
 import ScrollReveal from "../ui/ScrollReveal"
-import SectionHeading from "../ui/SectionHeading"
-
-const budgetOptions = [
-  "$1k–$3k",
-  "$3k–$7.5k",
-  "$7.5k–$15k",
-  "$15k+",
-  "Not sure yet",
-  "Prefer to align in email",
-]
-
-function validateStageOne({ budgetRange }) {
-  const fieldErrors = {}
-
-  if (!budgetRange) {
-    fieldErrors.budget = "Pick a planning range to continue."
-  }
-
-  return fieldErrors
-}
 
 export default function Contact() {
   const [budgetRange, setBudgetRange] = useState("")
@@ -66,17 +50,29 @@ export default function Contact() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [turnstileToken, setTurnstileToken] = useState("")
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0)
-  const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState("")
   const [successMessage, setSuccessMessage] = useState("")
   const hasTrackedIntakeStart = useRef(false)
   const successPanelRef = useRef(null)
 
+  const projectSummaryPlaceholder = useMemo(
+    () => getProjectSummaryPlaceholder(intakeContext),
+    [intakeContext],
+  )
+
+  const platformHint = useMemo(
+    () => getPlatformHintForProjectType(intakeContext),
+    [intakeContext],
+  )
+
+  const referencePlaceholder = intakeContext.includes("Website")
+    ? "Current site URL, inspiration, or competitor examples"
+    : "Figma, Loom, doc, or live product URL"
+
   const resetIntakeSuccess = useCallback(() => {
     setIntakeSucceeded(false)
     setSuccessMessage("")
     setSubmitError("")
-    setFieldErrors({})
     setBudgetRange("")
     setIntakeContext("")
     setTurnstileToken("")
@@ -125,16 +121,6 @@ export default function Contact() {
       return
     }
 
-    const nextFieldErrors = validateStageOne({
-      budgetRange,
-    })
-
-    if (Object.keys(nextFieldErrors).length > 0) {
-      setFieldErrors(nextFieldErrors)
-      setSubmitError("One quick selection still needs your input.")
-      return
-    }
-
     if (isTurnstileConfigured() && !turnstileToken) {
       setSubmitError("Complete the quick verification check to continue.")
       return
@@ -142,7 +128,6 @@ export default function Contact() {
 
     const formData = new FormData(form)
 
-    setFieldErrors({})
     setIsSubmitting(true)
 
     try {
@@ -187,25 +172,20 @@ export default function Contact() {
   return (
     <section
       id="contact"
-      className={`py-16 sm:py-20 lg:py-24 ${sectionSurface.settle}`}
+      className={`scroll-mt-[4.25rem] pb-10 pt-[4.25rem] sm:pb-12 sm:pt-[4.75rem] lg:pb-12 lg:pt-20 ${sectionSurface.settle}`}
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading
-          eyebrow={sessionIntakeSectionEyebrow}
-          title={sessionIntakeSectionTitle}
-          description={sessionIntakeSectionDescription}
-        />
+      <div className="mx-auto max-w-5xl px-4 sm:px-5 lg:px-6">
+        <p className="mb-2.5 text-center text-xs font-semibold uppercase tracking-widest text-cyan-300 lg:hidden">
+          {sessionIntakeSectionEyebrow}
+        </p>
+        <p className="mb-4 text-center text-sm leading-snug text-white/60 lg:hidden">
+          {landingIntakeMobileLead}
+        </p>
 
-        <ScrollReveal className="mt-5 sm:mt-6">
-          <p className="max-w-[44rem] text-xs leading-relaxed text-white/50 sm:text-sm">
-            {sessionIntakeExpectationsCopy}
-          </p>
-        </ScrollReveal>
-
-        <div className="mt-9 grid gap-6 sm:mt-12 lg:grid-cols-[1.45fr_0.85fr] lg:gap-7">
-          <ScrollReveal className="order-2 lg:order-1">
+        <div className="grid gap-5 lg:grid-cols-2 lg:items-center lg:gap-7 xl:gap-8">
+          <ScrollReveal className="order-1 lg:order-2 lg:self-center">
             {intakeSucceeded ? (
-              <GlassCard hover={false} className="p-5 sm:p-8">
+              <GlassCard hover={false} className="rounded-2xl p-4 sm:p-5 lg:p-6">
                 <div ref={successPanelRef}>
                   <div
                     role="status"
@@ -262,29 +242,47 @@ export default function Contact() {
                 </div>
               </GlassCard>
             ) : (
-              <GlassCard hover={false} className="p-5 sm:p-8">
-                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-4 sm:px-5 sm:py-[1.125rem]">
-                  <p className="text-sm leading-relaxed text-white/85 sm:text-[0.9375rem]">
-                    {sessionIntakeReciprocalCopy}
-                  </p>
-                </div>
-
+              <GlassCard hover={false} className="rounded-2xl p-4 sm:p-5 lg:p-6">
                 <form
-                  className="mt-[1.625rem] space-y-[1.625rem] sm:mt-8 sm:space-y-7"
+                  className="space-y-4 sm:space-y-[1.125rem]"
                   onSubmit={handleSubmit}
                   onFocusCapture={handleIntakeInteraction}
                   noValidate
                   aria-busy={isSubmitting}
                 >
                   <input type="hidden" name="intakeStage" value="quick" />
-                  <input type="hidden" name="platform" value="Stage 1 — to be clarified if needed" />
+                  <input type="hidden" name="platform" value={platformHint} />
                   <input type="hidden" name="audience" value="Stage 1 — to be clarified if needed" />
                   <input type="hidden" name="coreFeatures" value="Stage 1 — to be clarified if needed" />
                   <input type="hidden" name="phone" value="" />
                   <input type="hidden" name="company" value="" />
 
+                  <FormSection title="Project details">
+                    <div className="grid gap-3.5 sm:grid-cols-2">
+                      <FormCollapsibleSelect
+                        label={sessionIntakeContextTitle}
+                        description={sessionIntakeContextDescription}
+                        name="intakeContext"
+                        options={intakeContextOptions}
+                        value={intakeContext}
+                        onChange={setIntakeContext}
+                        placeholder="What are you building?"
+                      />
+                      <FormCollapsibleSelect
+                        label={intakeBudgetFieldLabel}
+                        options={intakeBudgetOptions}
+                        value={budgetRange}
+                        onChange={setBudgetRange}
+                        placeholder="Select budget range"
+                        optional
+                        compact
+                      />
+                    </div>
+                    <input type="hidden" name="budget" value={budgetRange} />
+                  </FormSection>
+
                   <FormSection title="Contact">
-                    <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="grid gap-3.5 sm:grid-cols-2">
                       <FormField
                         label="Name"
                         name="fullName"
@@ -311,26 +309,9 @@ export default function Contact() {
                     <FormTextarea
                       label="What are you building—or what problem should this solve?"
                       name="projectSummary"
-                      rows={4}
-                      placeholder="Product, workflow, internal system, or change you need. Links can go in references below."
+                      rows={3}
+                      placeholder={projectSummaryPlaceholder}
                       required
-                    />
-                  </FormSection>
-
-                  <FormSection title="Planning range" description="Rough is fine—helps us respond realistically.">
-                    <input type="hidden" name="budget" value={budgetRange} />
-                    <FormOptionGroup
-                      label="Estimated budget band"
-                      name="budgetChoice"
-                      options={budgetOptions}
-                      columns={2}
-                      value={budgetRange}
-                      onChange={(value) => {
-                        setBudgetRange(value)
-                        setFieldErrors((current) => ({ ...current, budget: "" }))
-                      }}
-                      required
-                      error={fieldErrors.budget}
                     />
                   </FormSection>
 
@@ -343,26 +324,11 @@ export default function Contact() {
                     />
                   </FormSection>
 
-                  <FormSection
-                    title={sessionIntakeContextTitle}
-                    description={sessionIntakeContextDescription}
-                  >
-                    <FormOptionGroup
-                      label="Pick the closest fit—skip if unsure"
-                      name="intakeContext"
-                      options={intakeContextOptions}
-                      columns={1}
-                      value={intakeContext}
-                      onChange={setIntakeContext}
-                      required={false}
-                    />
-                  </FormSection>
-
                   <FormSection title="Optional context">
                     <FormField
                       label="Reference link"
                       name="references"
-                      placeholder="Figma, Loom, doc, or live product URL"
+                      placeholder={referencePlaceholder}
                       optional
                     />
                     <FormTextarea
@@ -385,69 +351,83 @@ export default function Contact() {
                     />
                   </div>
 
-                  <div>
+                  <div className="space-y-2.5">
                     <TurnstileWidget
                       onTokenChange={handleTurnstileTokenChange}
                       resetSignal={turnstileResetSignal}
                     />
-                    <p className="mt-2 text-xs leading-relaxed text-white/45 sm:text-sm">
+                    <p className="text-[11px] leading-snug text-white/40 sm:text-xs">
                       {sessionTurnstileHelperCopy}
                     </p>
-                  </div>
 
-                  {submitError ? (
-                    <p
-                      className="rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100"
-                      role="alert"
-                      aria-live="polite"
-                    >
-                      {submitError}
+                    {submitError ? (
+                      <p
+                        className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-100"
+                        role="alert"
+                        aria-live="polite"
+                      >
+                        {submitError}
+                      </p>
+                    ) : null}
+
+                    <p className="text-xs leading-snug text-muted">
+                      By sending this brief, you agree to our{" "}
+                      <a
+                        href="/privacy"
+                        className="text-white/80 underline underline-offset-4 transition hover:text-white"
+                      >
+                        Privacy Policy
+                      </a>{" "}
+                      and{" "}
+                      <a
+                        href="/terms"
+                        className="text-white/80 underline underline-offset-4 transition hover:text-white"
+                      >
+                        Terms
+                      </a>
+                      .
                     </p>
-                  ) : null}
 
-                  <p className="text-sm leading-relaxed text-muted">
-                    By sending this brief, you agree to our{" "}
-                    <a
-                      href="/privacy"
-                      className="text-white/80 underline underline-offset-4 transition hover:text-white"
-                    >
-                      Privacy Policy
-                    </a>{" "}
-                    and{" "}
-                    <a
-                      href="/terms"
-                      className="text-white/80 underline underline-offset-4 transition hover:text-white"
-                    >
-                      Terms
-                    </a>
-                    .
-                  </p>
+                    <p className="text-[11px] leading-snug text-white/40 sm:text-xs">
+                      {sessionIntakeExpectationsCopy}
+                    </p>
 
-                  <Button
-                    type="submit"
-                    className="w-full sm:w-auto"
-                    disabled={
-                      isSubmitting ||
-                      (isTurnstileConfigured() && !turnstileToken)
-                    }
-                    analyticsCta={intakeSubmitCta}
-                  >
-                    {isSubmitting ? "Sending…" : intakeSubmitCta}
-                    <Send className="h-4 w-4" />
-                  </Button>
+                    <Button
+                      type="submit"
+                      className="w-full sm:w-auto"
+                      disabled={
+                        isSubmitting ||
+                        (isTurnstileConfigured() && !turnstileToken)
+                      }
+                      analyticsCta={intakeSubmitCta}
+                    >
+                      {isSubmitting ? "Sending…" : intakeSubmitCta}
+                      <Send className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </form>
               </GlassCard>
             )}
           </ScrollReveal>
 
-          <ScrollReveal delay={0.08} className="order-1 lg:order-2">
-            <GlassCard className="h-full p-5 sm:p-8">
-              <p className="text-sm font-medium text-white">{sessionSidebarWhatNextTitle}</p>
-              <p className="mt-[0.625rem] text-sm leading-relaxed text-muted">
+          <ScrollReveal delay={0.08} className="order-2 mt-5 lg:order-1 lg:mt-0 lg:sticky lg:top-[4.25rem] lg:self-center">
+            <GlassCard className="h-full rounded-2xl p-4 sm:p-5 lg:p-6">
+              <p className="hidden text-xs font-semibold uppercase tracking-widest text-cyan-300 lg:block">
+                {sessionIntakeSectionEyebrow}
+              </p>
+              <h1 className="mt-0 hidden text-2xl font-semibold tracking-tight text-white sm:text-3xl lg:mt-2 lg:block xl:text-[2.15rem] xl:leading-[1.14]">
+                {landingIntakeTitle}
+              </h1>
+              <p className="mt-0 hidden text-sm leading-snug text-white/65 sm:text-base lg:mt-2.5 lg:block">
+                {landingIntakeDescription}
+              </p>
+
+              <p className="text-sm font-medium text-white lg:mt-5">{sessionSidebarWhatNextTitle}</p>
+              <p className="mt-1 text-sm leading-snug text-muted">
                 {sessionSidebarFlowIntro}
               </p>
 
-              <ul className="mt-[1.125rem] space-y-2.5 text-xs leading-relaxed text-white/70 sm:text-sm">
+              <ul className="mt-2.5 space-y-1.5 text-xs leading-snug text-white/70 sm:text-sm">
                 {sessionPathAfterBriefLines.map((line) => (
                   <li key={line} className="flex gap-2">
                     <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-cyan-400/60" aria-hidden />
@@ -456,35 +436,35 @@ export default function Contact() {
                 ))}
               </ul>
 
-              <p className="mt-6 text-xs leading-relaxed text-white/55 sm:text-sm">
+              <p className="mt-4 text-xs leading-snug text-white/55 sm:text-sm">
                 {sessionCreditCopy}
               </p>
 
-              <div className="mt-[2.125rem] rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-[1.125rem]">
+              <div className="mt-4 rounded-xl border border-white/8 bg-white/[0.03] px-3.5 py-3">
                 <p className="text-sm font-medium text-white">{introCallTitle}</p>
-                <p className="mt-2 text-sm leading-relaxed text-muted">
+                <p className="mt-1.5 text-sm leading-snug text-muted">
                   {introCallSchedulingCopy}
                 </p>
               </div>
 
-              <div className="mt-8 flex items-start gap-4">
-                <div className="rounded-2xl bg-white/[0.05] p-3">
-                  <Mail className="h-5 w-5 text-cyan-300" />
+              <div className="mt-4 flex items-start gap-3">
+                <div className="rounded-xl bg-white/[0.05] p-2.5">
+                  <Mail className="h-4 w-4 text-cyan-300" />
                 </div>
                 <div>
-                  <p className="text-xs uppercase tracking-[0.18em] text-white/45">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-white/45">
                     Email
                   </p>
                   <a
                     href="mailto:projects@bryantlabs.dev"
-                    className="mt-1 block text-base text-white transition hover:text-cyan-200"
+                    className="mt-0.5 block text-sm text-white transition hover:text-cyan-200"
                   >
                     projects@bryantlabs.dev
                   </a>
                 </div>
               </div>
 
-              <p className="mt-8 text-sm text-white/75">{sessionSidebarNote}</p>
+              <p className="mt-4 text-sm leading-snug text-white/75">{sessionSidebarNote}</p>
             </GlassCard>
           </ScrollReveal>
         </div>

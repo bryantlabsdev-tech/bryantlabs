@@ -52,11 +52,11 @@ export const pricingTiers = [
   {
     id: "mvp",
     variant: "build",
-    name: "Scoped MVP engagements",
-    price: "Starting from $1,000+",
-    priceNote: "Reference floor",
+    name: "Websites & scoped starter builds",
+    price: "Starting from $500+",
+    priceNote: "Starter entry · minimal scope",
     description:
-      "Single-surface products scoped for validation—depth and integrations priced to your brief.",
+      "Very small sites, single landing pages, and focused fixes—scoped tightly so starter projects stay affordable while you're building your client base.",
     features: [
       "Implementation planning before kickoff",
       "Mobile or web MVP aligned to your milestone plan",

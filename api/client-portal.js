@@ -59,13 +59,13 @@ const DEPOSIT_STATUS_LABELS = {
 const MILESTONE_STATUS_LABELS = {
   draft: "Draft",
   in_progress: "In Progress",
-  awaiting_client_review: "Awaiting Client Review",
+  awaiting_client_review: "Client Review",
   approved: "Approved",
   payment_requested: "Payment Due",
-  payment_submitted: "Payment Submitted",
-  payment_verified: "Payment Verified",
+  payment_submitted: "Payment Sent",
+  payment_verified: "Paid / Verified",
   completed: "Completed",
-  blocked: "Blocked",
+  blocked: "On Hold",
 }
 
 const MILESTONE_PAYMENT_STATUS_LABELS = {
@@ -74,22 +74,22 @@ const MILESTONE_PAYMENT_STATUS_LABELS = {
   awaiting_client_review: "Not Requested",
   approved: "Ready for Payment",
   payment_requested: "Payment Due",
-  payment_submitted: "Payment Submitted",
-  payment_verified: "Payment Verified",
-  completed: "Payment Verified",
-  blocked: "Blocked",
+  payment_submitted: "Payment Sent",
+  payment_verified: "Paid / Verified",
+  completed: "Paid / Verified",
+  blocked: "On Hold",
 }
 
 const MILESTONE_DELIVERY_STATUS_LABELS = {
-  draft: "Work Not Started",
+  draft: "Not Started",
   in_progress: "In Progress",
-  awaiting_client_review: "Pending Client Review",
+  awaiting_client_review: "Client Review",
   approved: "Approved",
-  payment_requested: "Approved",
-  payment_submitted: "Approved",
-  payment_verified: "Approved",
+  payment_requested: "Payment Due",
+  payment_submitted: "Payment Sent",
+  payment_verified: "Paid / Verified",
   completed: "Completed",
-  blocked: "Blocked",
+  blocked: "On Hold",
 }
 
 function toNumberOrNull(value) {

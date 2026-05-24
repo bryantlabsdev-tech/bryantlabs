@@ -23,7 +23,7 @@ const CLIENT_MILESTONE_STATUS_LABELS = {
   payment_submitted: "Payment Submitted",
   payment_verified: "Payment Verified",
   completed: "Completed",
-  blocked: "Blocked",
+  blocked: "On Hold",
 }
 
 const CLIENT_TIMELINE_STEPS = [

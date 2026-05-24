@@ -1,6 +1,6 @@
-export const primaryCta = "Open quick brief"
-export const discoveryRequestCta = "Open quick brief"
-export const intakeSubmitCta = "Send brief for review"
+export const primaryCta = "Send project brief"
+export const discoveryRequestCta = "Send project brief"
+export const intakeSubmitCta = "Send brief — get a reply by email"
 export const secondaryCta = "View Projects"
 
 /** Post–intake-review planning options (reference / CRM). */
@@ -29,12 +29,34 @@ export const strategySessions = [
   },
 ]
 
-export const sessionIntakeSectionEyebrow = "Stage 1 · Quick brief"
+export const sessionIntakeSectionEyebrow = "Free project brief"
 
-export const sessionIntakeSectionTitle = "Start with a short brief"
+export const sessionIntakeSectionTitle = "Tell us what you're building"
 
 export const sessionIntakeSectionDescription =
-  "Rough notes are fine. This first step is only for context and fit—nothing here commits you to paid work."
+  "Websites, web apps, and internal tools — rough notes are fine. Nothing here commits you to paid work."
+
+export const landingIntakeTitle = "Websites, apps, and systems — built with clarity"
+
+export const landingIntakeDescription =
+  "Send a short brief below. We reply by email in 1–2 business days with next steps — no sales pressure."
+
+export const landingIntakeMobileLead =
+  "Free brief · reply in 1–2 business days · websites, apps, and custom tools"
+
+/** Intake budget bands — display labels match CRM values. */
+export const intakeBudgetOptions = [
+  "$500–$1,000",
+  "$1k–$3k",
+  "$3k–$5k",
+  "$5k–$8k",
+  "$8k–$10k",
+  "$10k–$15k",
+  "$15k+",
+  "Not sure yet",
+]
+
+export const intakeBudgetFieldLabel = "Estimated budget band"
 
 /** Reciprocal next-step promise (near form). */
 export const sessionIntakeReciprocalCopy =
@@ -50,19 +72,58 @@ export const sessionValueCopy = sessionIntakeSectionDescription
 export const sessionIntakeExpectationsCopy =
   "Paid discovery or strategy is introduced only after this review—never as a surprise step."
 
-/** Optional routing signal for ops—empty value allowed. */
-export const sessionIntakeContextTitle = "Engagement shape (optional)"
+/** Primary routing — one form, project type at the top (includes websites). */
+export const sessionIntakeContextTitle = "What are you building?"
 
 export const sessionIntakeContextDescription =
-  "Rough label is enough—helps us route internally before we reply."
+  "Pick the closest fit so we can respond with the right questions."
 
 export const intakeContextOptions = [
-  { value: "", label: "Prefer not to say yet" },
+  { value: "Website or marketing site", label: "Website / marketing site" },
+  { value: "Web app or dashboard", label: "Web app or dashboard" },
+  { value: "Mobile app", label: "Mobile app" },
   { value: "New product or MVP", label: "New product or MVP" },
-  { value: "Internal ops / systems", label: "Internal ops or systems" },
-  { value: "Improve existing product", label: "Improve existing product" },
-  { value: "Ongoing / retainer", label: "Ongoing or retainer" },
+  { value: "Internal ops / systems", label: "Internal tool or automation" },
+  { value: "Improve existing product", label: "Redesign or improve existing" },
+  { value: "Ongoing / retainer", label: "Ongoing support" },
+  { value: "", label: "Not sure yet" },
 ]
+
+export function getProjectSummaryPlaceholder(projectType) {
+  const type = String(projectType ?? "").trim()
+
+  if (type.includes("Website")) {
+    return "New site or redesign, pages needed, current URL, and goals (leads, brand, bookings, etc.)."
+  }
+
+  if (type.includes("Web app")) {
+    return "Who uses it, core workflows, and what success looks like after launch."
+  }
+
+  if (type.includes("Mobile")) {
+    return "Platform (iOS/Android/both), core features, and who the app is for."
+  }
+
+  return "Product, workflow, internal system, or change you need. Links can go in references below."
+}
+
+export function getPlatformHintForProjectType(projectType) {
+  const type = String(projectType ?? "").trim()
+
+  if (type.includes("Website")) {
+    return "Website / marketing site"
+  }
+
+  if (type.includes("Web app")) {
+    return "Web application"
+  }
+
+  if (type.includes("Mobile")) {
+    return "Mobile application"
+  }
+
+  return "Stage 1 — to be clarified if needed"
+}
 
 /** Sidebar path — compact, low visual noise. */
 export const sessionSidebarFlowIntro = "After your brief:"

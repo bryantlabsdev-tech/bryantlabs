@@ -1,6 +1,5 @@
 import { Suspense, lazy } from "react"
 import Contact from "../components/sections/Contact"
-import Hero from "../components/sections/Hero"
 import ProofStrip from "../components/sections/ProofStrip"
 import StudioInspectionStrip from "../components/sections/StudioInspectionStrip"
 import Services from "../components/sections/Services"
@@ -22,14 +21,11 @@ function SectionLoadingFallback() {
 export default function HomePage() {
   return (
     <>
-      <ErrorBoundary sectionName="Hero">
-        <Hero />
+      <ErrorBoundary sectionName="Contact">
+        <Contact />
       </ErrorBoundary>
       <ErrorBoundary sectionName="ProofStrip">
         <ProofStrip />
-      </ErrorBoundary>
-      <ErrorBoundary sectionName="StudioInspectionStrip">
-        <StudioInspectionStrip />
       </ErrorBoundary>
       <ErrorBoundary sectionName="Services">
         <Services />
@@ -54,8 +50,8 @@ export default function HomePage() {
           <Support />
         </Suspense>
       </ErrorBoundary>
-      <ErrorBoundary sectionName="Contact">
-        <Contact />
+      <ErrorBoundary sectionName="StudioInspectionStrip">
+        <StudioInspectionStrip />
       </ErrorBoundary>
     </>
   )

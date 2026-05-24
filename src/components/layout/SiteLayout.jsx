@@ -7,6 +7,7 @@ import { usePageMeta } from "../../hooks/usePageMeta"
 import Background from "./Background"
 import Footer from "./Footer"
 import Navbar from "./Navbar"
+import StickyIntakeCta from "./StickyIntakeCta"
 
 export default function SiteLayout() {
   const { pathname } = useLocation()
@@ -29,6 +30,7 @@ export default function SiteLayout() {
       <main>
         <Outlet />
       </main>
+      <StickyIntakeCta />
       <Footer />
     </div>
   )

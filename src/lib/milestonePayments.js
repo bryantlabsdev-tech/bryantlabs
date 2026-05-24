@@ -41,35 +41,46 @@ export const MILESTONE_PAYMENT_STATUS_LABELS = {
   awaiting_client_review: "Not Requested",
   approved: "Ready for Payment",
   payment_requested: "Payment Due",
-  payment_submitted: "Payment Submitted",
-  payment_verified: "Payment Verified",
-  completed: "Payment Verified",
-  blocked: "Blocked",
+  payment_submitted: "Payment Sent",
+  payment_verified: "Paid / Verified",
+  completed: "Paid / Verified",
+  blocked: "On Hold",
 }
 
 export const MILESTONE_LIFECYCLE_LABELS = {
   draft: "Draft",
   in_progress: "In Progress",
-  awaiting_client_review: "Awaiting Client Review",
+  awaiting_client_review: "Client Review",
   approved: "Approved",
-  payment_requested: "Payment Requested",
-  payment_submitted: "Payment Submitted",
-  payment_verified: "Payment Verified",
+  payment_requested: "Payment Due",
+  payment_submitted: "Payment Sent",
+  payment_verified: "Paid / Verified",
   completed: "Completed",
-  blocked: "Blocked",
+  blocked: "On Hold",
 }
 
 export const MILESTONE_DELIVERY_STAGE_LABELS = {
-  draft: "Work Not Started",
+  draft: "Not Started",
   in_progress: "In Progress",
-  awaiting_client_review: "Pending Client Review",
+  awaiting_client_review: "Client Review",
   approved: "Approved",
-  payment_requested: "Approved",
-  payment_submitted: "Approved",
-  payment_verified: "Approved",
+  payment_requested: "Payment Due",
+  payment_submitted: "Payment Sent",
+  payment_verified: "Paid / Verified",
   completed: "Completed",
-  blocked: "Blocked",
+  blocked: "On Hold",
 }
+
+/** Horizontal stepper labels (admin + client UX). */
+export const MILESTONE_STEPPER_STEPS = [
+  { id: "draft", label: "Draft", statuses: ["draft"] },
+  { id: "in_progress", label: "In Progress", statuses: ["in_progress"] },
+  { id: "client_review", label: "Client Review", statuses: ["awaiting_client_review"] },
+  { id: "approved", label: "Approved", statuses: ["approved"] },
+  { id: "payment_due", label: "Payment Due", statuses: ["payment_requested"] },
+  { id: "paid", label: "Paid", statuses: ["payment_submitted", "payment_verified"] },
+  { id: "completed", label: "Completed", statuses: ["completed"] },
+]
 
 const LEGACY_STATUS_ALIAS = {
   pending: "draft",
@@ -278,30 +289,71 @@ export function recalculateAmountPaid({ milestones, depositStatus = "pending", d
   return Number((paidMilestoneTotal + deposit).toFixed(2))
 }
 
+export function getMilestoneStepperIndex(status) {
+  const normalized = normalizeMilestoneStatus(status)
+
+  if (normalized === "blocked") {
+    return -1
+  }
+
+  for (let index = 0; index < MILESTONE_STEPPER_STEPS.length; index += 1) {
+    if (MILESTONE_STEPPER_STEPS[index].statuses.includes(normalized)) {
+      return index
+    }
+  }
+
+  return 0
+}
+
+export function findFocusMilestone(milestones) {
+  const sorted = normalizeMilestones(milestones).sort((a, b) => a.sort_order - b.sort_order)
+
+  if (sorted.length === 0) {
+    return null
+  }
+
+  return (
+    sorted.find((milestone) =>
+      ["blocked", "in_progress", "awaiting_client_review", "approved", "payment_requested", "payment_submitted", "payment_verified"].includes(
+        milestone.status,
+      ),
+    ) ??
+    sorted.find((milestone) => milestone.status === "draft") ??
+    null
+  )
+}
+
 export function deriveCurrentMilestone(milestones) {
   const normalizedMilestones = normalizeMilestones(milestones).sort(
     (a, b) => a.sort_order - b.sort_order,
   )
+
+  if (normalizedMilestones.length === 0) {
+    return "Not Started"
+  }
+
   const active = normalizedMilestones.find((milestone) =>
-    ["in_progress", "awaiting_client_review", "approved", "payment_requested", "payment_submitted", "payment_verified"].includes(
-      milestone.status,
-    ),
+    [
+      "blocked",
+      "in_progress",
+      "awaiting_client_review",
+      "approved",
+      "payment_requested",
+      "payment_submitted",
+      "payment_verified",
+    ].includes(milestone.status),
   )
-  if (active?.title) {
-    return active.title
+
+  if (active) {
+    return active.title?.trim() || getMilestoneLifecycleLabel(active.status)
   }
 
   const draft = normalizedMilestones.find((milestone) => milestone.status === "draft")
-  if (draft?.title) {
-    return draft.title
+  if (draft) {
+    return draft.title?.trim() || "Draft"
   }
 
-  const completed = normalizedMilestones.find((milestone) => milestone.status === "completed")
-  if (completed?.title) {
-    return completed.title
-  }
-
-  return "Completed"
+  return "Not Started"
 }
 
 export function findNextPaymentDue(milestones) {

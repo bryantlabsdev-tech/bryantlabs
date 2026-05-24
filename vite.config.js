@@ -26,13 +26,18 @@ function injectTurnstileAssets(html, siteKey) {
   )
 }
 
-function securityHeadersPlugin() {
+function securityHeadersPlugin(mode) {
   return {
     name: "bryantlabs-security-headers",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith("/api")) {
           for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+            // Production CSP blocks Vite's inline React Refresh preamble in dev.
+            if (key === "Content-Security-Policy" && mode === "development") {
+              continue
+            }
+
             res.setHeader(key, value)
           }
         }
@@ -51,7 +56,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      securityHeadersPlugin(),
+      securityHeadersPlugin(mode),
       {
         name: "bryantlabs-turnstile-csp",
         transformIndexHtml(html) {

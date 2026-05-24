@@ -56,6 +56,9 @@ export default function Hero() {
                 startups and operators who need velocity without chaos - clear
                 milestones, execution depth, and dependable launch flow.
               </p>
+              <p className="mt-3 text-sm text-cyan-200/85">
+                Free brief below — we reply by email in 1–2 business days.
+              </p>
             </ScrollReveal>
 
             <ScrollReveal delay={0.15} className="mt-8 flex flex-col gap-3.5 sm:mt-9 sm:flex-row sm:gap-4">
