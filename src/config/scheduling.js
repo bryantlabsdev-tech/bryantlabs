@@ -6,10 +6,10 @@
  * TODO: Add paid Calendly or Stripe-backed sessions for Discovery and Product Strategy.
  */
 
-export const introCallTitle = "Free Intro Call"
+export const introCallTitle = "Free intro call"
 
 export const introCallSchedulingCopy =
-  "After your intake is reviewed, we'll email you a scheduling link for a complimentary intro call."
+  "After we review your brief, we'll email you a link to book a free intro call—only when it would actually help."
 
 /** Shared by email after intake review — not linked publicly for self-serve booking yet. */
 export const introCallCalendlyUrl = null

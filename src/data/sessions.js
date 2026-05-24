@@ -36,13 +36,13 @@ export const sessionIntakeSectionTitle = "Tell us what you're building"
 export const sessionIntakeSectionDescription =
   "Websites, web apps, and internal tools — rough notes are fine. Nothing here commits you to paid work."
 
-export const landingIntakeTitle = "Websites, apps, and systems — built with clarity"
+export const landingIntakeTitle = "Websites, apps, and systems—built with clarity"
 
 export const landingIntakeDescription =
-  "Send a short brief below. We reply by email in 1–2 business days with next steps — no sales pressure."
+  "Share a short brief. We reply by email within 1–2 business days with clear next steps—no pitch, no obligation."
 
 export const landingIntakeMobileLead =
-  "Free brief · reply in 1–2 business days · websites, apps, and custom tools"
+  "Free brief · email reply in 1–2 business days · websites, apps, and internal tools"
 
 /** Intake budget bands — display labels match CRM values. */
 export const intakeBudgetOptions = [
@@ -70,7 +70,7 @@ export const sessionValueCopy = sessionIntakeSectionDescription
 
 /** Single line; detail lives in reciprocal + sidebar. */
 export const sessionIntakeExpectationsCopy =
-  "Paid discovery or strategy is introduced only after this review—never as a surprise step."
+  "Paid discovery or strategy comes only after we review your brief—never as a surprise next step."
 
 /** Primary routing — one form, project type at the top (includes websites). */
 export const sessionIntakeContextTitle = "What are you building?"
@@ -126,20 +126,20 @@ export function getPlatformHintForProjectType(projectType) {
 }
 
 /** Sidebar path — compact, low visual noise. */
-export const sessionSidebarFlowIntro = "After your brief:"
+export const sessionSidebarFlowIntro = ""
 
-export const sessionSidebarWhatNextTitle = "What happens next"
+export const sessionSidebarWhatNextTitle = "What happens after you send"
 
 export const sessionPathAfterBriefLines = [
-  "We read what you sent and reply by email (typically 1–2 business days).",
-  "We may ask a few sharp questions—or suggest a short intro call—before any paid planning.",
-  "Estimates follow milestone alignment; deeper scoping is stage 2, not a wall of fields up front.",
+  "A real person reads your brief—not an auto-reply that closes the loop.",
+  "You get a direct email with specific next steps. Clarifying questions or a short intro call only when they genuinely help.",
+  "Quotes come after we understand the work. If we need more detail, we scope it in a focused follow-up—not a longer form up front.",
 ]
 
 export const sessionPostSubmitBullets = sessionPathAfterBriefLines
 
 export const sessionCreditCopy =
-  "Paid discovery or strategy credits toward kickoff if you proceed with a build."
+  "Paid discovery or strategy sessions apply as credit toward kickoff if you proceed with the build."
 
 export const sessionSuccessMessage = "Received—we’ll reply by email with clear next steps."
 
@@ -147,13 +147,13 @@ export const sessionSuccessMessage = "Received—we’ll reply by email with cle
 export const sessionPostSuccessTitle = "Brief received"
 
 export const sessionPostSuccessIntro =
-  "You’re in the queue. Here’s how Bryant Labs typically follows up—no template wall, no surprise paid steps."
+  "You’re in the queue. Here’s how we typically follow up—no template wall, no surprise paid steps."
 
 export const sessionPostSuccessSteps = [
-  "A human reads what you sent (not an auto-responder closing the loop).",
-  "You get a direct email reply, usually within one to two business days, with specific next actions.",
+  "A real person reads what you sent—not an auto-reply that closes the loop.",
+  "You get a direct email within 1–2 business days with specific next steps.",
   "That reply is usually a fit read plus a few clarifying questions—or a short intro invite when it genuinely helps.",
-  "Stage 2 is deeper scoping only if estimates need it: async follow-ups first; paid discovery only if we both agree before a quote.",
+  "If we need more detail before a quote, we scope it in a focused follow-up. Paid discovery only if we both agree it’s needed.",
 ]
 
 export const sessionPostSuccessFooterHint =
@@ -169,7 +169,7 @@ export const sessionTurnstileHelperCopy =
   "One quick check—keeps the inbox human-scale so first replies stay thoughtful."
 
 export const sessionSidebarNote =
-  "For teams who want product-grade software without running an in-house engineering org."
+  "For teams who want product-quality software without standing up a full in-house engineering org."
 
 /** Stage 1 defaults to fit review first in CRM. */
 export const intakePreferredNextSteps = [

@@ -182,10 +182,10 @@ export default function Contact() {
           {landingIntakeMobileLead}
         </p>
 
-        <div className="grid gap-5 lg:grid-cols-2 lg:items-center lg:gap-7 xl:gap-8">
-          <ScrollReveal className="order-1 lg:order-2 lg:self-center">
+        <div className="grid gap-5 lg:grid-cols-2 lg:items-stretch lg:gap-7 xl:gap-8">
+          <ScrollReveal className="order-1 flex h-full flex-col lg:order-2">
             {intakeSucceeded ? (
-              <GlassCard hover={false} className="rounded-2xl p-4 sm:p-5 lg:p-6">
+              <GlassCard hover={false} className="h-full min-h-0 flex-1 rounded-2xl p-4 sm:p-5 lg:p-6">
                 <div ref={successPanelRef}>
                   <div
                     role="status"
@@ -242,7 +242,7 @@ export default function Contact() {
                 </div>
               </GlassCard>
             ) : (
-              <GlassCard hover={false} className="rounded-2xl p-4 sm:p-5 lg:p-6">
+              <GlassCard hover={false} className="h-full min-h-0 flex-1 rounded-2xl p-4 sm:p-5 lg:p-6">
                 <form
                   className="space-y-4 sm:space-y-[1.125rem]"
                   onSubmit={handleSubmit}
@@ -410,8 +410,8 @@ export default function Contact() {
             )}
           </ScrollReveal>
 
-          <ScrollReveal delay={0.08} className="order-2 mt-5 lg:order-1 lg:mt-0 lg:sticky lg:top-[4.25rem] lg:self-center">
-            <GlassCard className="h-full rounded-2xl p-4 sm:p-5 lg:p-6">
+          <ScrollReveal delay={0.08} className="order-2 mt-5 flex h-full flex-col lg:order-1 lg:mt-0">
+            <GlassCard className="h-full min-h-0 flex-1 rounded-2xl p-4 sm:p-5 lg:p-6">
               <p className="hidden text-xs font-semibold uppercase tracking-widest text-cyan-300 lg:block">
                 {sessionIntakeSectionEyebrow}
               </p>
@@ -422,21 +422,28 @@ export default function Contact() {
                 {landingIntakeDescription}
               </p>
 
-              <p className="text-sm font-medium text-white lg:mt-5">{sessionSidebarWhatNextTitle}</p>
-              <p className="mt-1 text-sm leading-snug text-muted">
-                {sessionSidebarFlowIntro}
-              </p>
+              <div className="lg:mt-6 lg:border-t lg:border-white/[0.08] lg:pt-6">
+                <p className="text-sm font-medium text-white">{sessionSidebarWhatNextTitle}</p>
+                {sessionSidebarFlowIntro ? (
+                  <p className="mt-1 text-sm leading-snug text-muted">
+                    {sessionSidebarFlowIntro}
+                  </p>
+                ) : null}
 
-              <ul className="mt-2.5 space-y-1.5 text-xs leading-snug text-white/70 sm:text-sm">
-                {sessionPathAfterBriefLines.map((line) => (
-                  <li key={line} className="flex gap-2">
-                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-cyan-400/60" aria-hidden />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
+                <ul className="mt-3 space-y-2.5 text-sm leading-snug text-white/75">
+                  {sessionPathAfterBriefLines.map((line) => (
+                    <li key={line} className="flex gap-2.5">
+                      <span
+                        className="mt-2 h-1 w-1 shrink-0 rounded-full bg-cyan-400/60"
+                        aria-hidden
+                      />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-              <p className="mt-4 text-xs leading-snug text-white/55 sm:text-sm">
+              <p className="mt-4 text-sm leading-snug text-white/55">
                 {sessionCreditCopy}
               </p>
 
@@ -464,7 +471,9 @@ export default function Contact() {
                 </div>
               </div>
 
-              <p className="mt-4 text-sm leading-snug text-white/75">{sessionSidebarNote}</p>
+              <p className="mt-5 text-sm leading-snug text-white/60 lg:border-t lg:border-white/[0.08] lg:pt-5">
+                {sessionSidebarNote}
+              </p>
             </GlassCard>
           </ScrollReveal>
         </div>
