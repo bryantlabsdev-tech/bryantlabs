@@ -11,6 +11,22 @@ function paragraph(text) {
 }
 
 export function buildIntakeClientEmail(payload) {
+  if (payload.previewLink) {
+    const subject = "Your Bryant Labs homepage preview"
+    const lines = [
+      "Your free homepage preview is ready. Open the link to edit your design or copy it for later.",
+      payload.launchRequested
+        ? "We received your request to discuss the $500 Starter website. We’ll reply within 1–2 business days. You haven’t placed an order."
+        : "Want changes? Reply to this email. The preview is free. A finished one-page Starter site is $500, payable before launch.",
+      "Anyone with this link can see the business name and services in your design.",
+      payload.marketingRequested ? "You requested Bryant Labs website tips and offers. Reply unsubscribe to opt out." : "",
+    ].filter(Boolean)
+    const bodyHtml = paragraph(lines[0]) +
+      paragraph(`<a href="${escapeHtml(payload.previewLink)}">Open my preview</a>`) +
+      lines.slice(1).map(paragraph).join("")
+    return { subject, html: wrapTransactionalEmail({title: subject, preheader: lines[0], bodyHtml}),
+      text: [lines[0], payload.previewLink, ...lines.slice(1)].join("\n\n") }
+  }
   const greeting = escapeHtml(payload.fullName || "there")
   const isQuick = String(payload.intakeStage ?? "").trim() === "quick"
 
