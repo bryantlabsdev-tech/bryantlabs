@@ -95,17 +95,16 @@ function Websites() {
     <>
       <section className="hero">
         <div>
-          <small>Small business websites · From $500</small>
+          <small>Starter website · $0 upfront</small>
           <h1>
             Turn local searches into <em>quote requests.</em>
           </h1>
           <p>
-            Show what you do, where you work, and how to book you. Give
-            customers a clear next step from the moment they land on your site.
+            Get a free homepage preview tailored to your business. Ask for changes or walk away at no cost. If you love it, the finished Starter site is $500, payable before launch.
           </p>
           <div className="actions">
             <a className="btn" href="#contact">
-              Get a free quote ↗
+              Request a free preview ↗
             </a>
             <a href="#packages">Compare packages ↓</a>
           </div>
@@ -138,7 +137,7 @@ function Websites() {
           <article>
             <small>Starter</small>
             <div className="price">$500</div>
-            <p>For a first site with one clear offer.</p>
+            <p>Free homepage preview · $0 upfront. Pay only if you decide to launch.</p>
             <ul>
               <li>One mobile-friendly page</li>
               <li>Services and service area</li>
@@ -167,18 +166,18 @@ function Websites() {
           </article>
         </div>
         <p>
-          Final pricing depends on scope. We’ll confirm hosting, domain, and
+          The Starter build is $500. We’ll confirm any extras, hosting, domain, and
           third-party costs before you commit.
         </p>
         <div className="box">
-          <h3>Optional care · $49–$149/month</h3>
+          <h3>Optional care · From $49/month</h3>
           <p>
             Keep your site current with updates, monitoring, and support. We’ll
             agree on the included work before you sign up.
           </p>
         </div>
         <a className="btn" href="#contact">
-          Get a free quote ↗
+          Free preview ↗
         </a>
       </section>
       <section>
@@ -194,8 +193,7 @@ function Websites() {
         <details>
           <summary>When do I pay?</summary>
           <p>
-            We agree on the scope and milestones first. A 25% deposit starts
-            development. The remaining balance is due before launch or handoff.
+            Your homepage preview is free. Review it and ask for changes with no obligation. If you choose the Starter site, we’ll finish it for your approval. Pay $500 before we launch or hand over the files. Other packages have separate payment terms.
           </p>
         </details>
         <details>
@@ -215,7 +213,7 @@ function Overview() {
       <section className="hero">
         <div>
           <small>
-            <i></i> Bryant Labs · Software studio
+            <i></i> Free homepage preview · $0 upfront
           </small>
           <h1>
             Websites that
@@ -223,12 +221,11 @@ function Overview() {
             <em>win you work.</em>
           </h1>
           <p>
-            Make it easy for customers to find you, see what you do, and request
-            a quote. We also build the tools to manage the work that follows.
+            See a homepage designed for your business before you pay. Ask for changes or walk away for free. Like it? We’ll finish and launch your one-page site for $500.
           </p>
           <div className="actions">
             <a className="btn" href="#contact">
-              Get a free quote ↗
+              Request a free preview ↗
             </a>
             <a className="secondary" href="#work">
               View our work ↓
@@ -310,8 +307,8 @@ export default function Studio({ websites = false }) {
       ? "Small business websites from $500 | Bryant Labs"
       : "Bryant Labs | Websites, apps and automation",
     description: websites
-      ? "Compare website packages for small businesses and request a free quote."
-      : "Explore Bryant Labs websites, custom apps and automation for growing businesses.",
+      ? "Get a free homepage preview with $0 upfront. A finished one-page Starter website costs $500."
+      : "Request a free homepage preview with $0 upfront. Bryant Labs builds websites, custom apps and automation.",
   });
   useEffect(() => {
     const id = hash.slice(1);
@@ -350,7 +347,7 @@ export default function Studio({ websites = false }) {
             <a href="/client-login">Client login ↗</a>
           </nav>
           <a className="btn" href="#contact">
-            Get a free quote ↗
+            Free preview ↗
           </a>
         </header>
         <main>{websites ? <Websites /> : <Overview />}</main>
