@@ -1,0 +1,555 @@
+.studio * {
+  box-sizing: border-box;
+}
+.studio {
+  margin: 0;
+  background:
+    radial-gradient(ellipse 64% 780px at 76% 8%, #202150, transparent), #080910;
+  color: #f6f7ff;
+  font: 16px/1.55 system-ui;
+}
+.studio main,
+.studio header,
+.studio footer {
+  width: min(1160px, 90%);
+  margin: auto;
+}
+.studio header,
+.studio nav,
+.studio footer,
+.studio .actions,
+.studio .row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.studio header,
+.studio footer,
+.studio .row {
+  justify-content: space-between;
+}
+.studio header,
+.studio footer {
+  padding: 24px 0;
+  border-bottom: 1px solid #ffffff1c;
+}
+.studio a {
+  color: inherit;
+  text-decoration: none;
+}
+.studio a:hover {
+  color: #63e8ff;
+}
+.studio .logo {
+  font-weight: 700;
+  font-size: 20px;
+}
+.studio .logo b {
+  display: inline-grid;
+  place-items: center;
+  background: linear-gradient(135deg, #7564ff, #00ceee);
+  border-radius: 13px;
+  width: 44px;
+  height: 44px;
+  margin-right: 10px;
+  color: white;
+  font-size: 17px;
+}
+.studio .btn {
+  display: inline-block;
+  color: #090b19;
+  background: white;
+  border-radius: 30px;
+  padding: 13px 22px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.studio .btn:hover {
+  background: #74eaff;
+  color: #101523;
+}
+.studio nav,
+.studio footer {
+  color: #c2c4d7;
+  font-size: 14px;
+}
+.studio .hero,
+.studio .split {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 5%;
+  align-items: center;
+  padding: 86px 0;
+}
+.studio h1,
+.studio h2,
+.studio h3 {
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+  margin: 18px 0;
+}
+.studio h1 {
+  font-size: clamp(44px, 5vw, 76px);
+}
+.studio h2 {
+  font-size: clamp(34px, 4vw, 50px);
+}
+.studio h3 {
+  font-size: 26px;
+}
+.studio em {
+  font-style: normal;
+  color: #89efff;
+}
+.studio p,
+.studio li {
+  color: #bfc2d5;
+}
+.studio p {
+  max-width: 60ch;
+}
+.studio .hero p {
+  font-size: 19px;
+}
+.studio .actions {
+  margin: 28px 0 14px;
+}
+.studio small,
+.studio .tag {
+  color: #7cecff;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.studio .screen {
+  padding: 22px;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #756cf8, #39c7dd);
+  box-shadow: 0 30px 80px #0005;
+}
+.studio .paper {
+  background: #f5f7fc;
+  color: #192338;
+  padding: 6%;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.studio .paper .row {
+  gap: 8px;
+  padding: 14px 0;
+}
+.studio .paper strong {
+  font-size: 21px;
+}
+.studio .paper .job {
+  background: white;
+  margin: 9px 0;
+  border-radius: 9px;
+  padding: 12px;
+  border-left: 4px solid #6e62ec;
+}
+.studio .job span {
+  color: #146952;
+  background: #dcf9ef;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+}
+.studio .paper small {
+  color: #54617a;
+  font-size: 10px;
+}
+.studio .grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 26px 0;
+}
+.studio article,
+.studio .box {
+  background: linear-gradient(130deg, #191b2b, #10111b);
+  border: 1px solid #ffffff21;
+  padding: 28px;
+  border-radius: 20px;
+}
+.studio article a,
+.studio .box a:not(.btn) {
+  color: #84e9ff;
+}
+.studio section {
+  padding: 56px 0;
+  border-bottom: 1px solid #ffffff20;
+}
+.studio .price {
+  font-size: 35px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.studio ul {
+  padding-left: 20px;
+}
+.studio li {
+  margin: 8px 0;
+}
+.studio .box {
+  margin: 20px 0;
+}
+.studio .mock {
+  background: #f6f3e8;
+  color: #183d34;
+  padding: 8%;
+  border-radius: 12px;
+}
+.studio .mock h2 {
+  font-family: Georgia, serif;
+}
+.studio .mock span {
+  background: #183d34;
+  color: white;
+  display: inline-block;
+  padding: 10px 16px;
+  border-radius: 5px;
+}
+.studio .mock .row {
+  border-top: 1px solid #183d3433;
+  padding-top: 18px;
+  margin-top: 30px;
+  font-size: 12px;
+}
+.studio .hero figure {
+  margin: 0;
+  min-width: 0;
+}
+.studio figcaption {
+  font-size: 12px;
+  margin-top: 10px;
+  color: #bac1dc;
+}
+.studio details {
+  padding: 18px 0;
+  border-bottom: 1px solid #ffffff21;
+}
+.studio summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+@media (max-width: 820px) {
+  .studio .hero,
+  .studio .split,
+  .studio .grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .studio .hero,
+  .studio section {
+    padding: 40px 0;
+  }
+  .studio nav,
+  .studio .actions,
+  .studio header {
+    gap: 14px;
+  }
+  .studio nav {
+    width: 100%;
+  }
+  .studio .screen {
+    padding: 12px;
+  }
+  .studio .btn {
+    padding: 11px 16px;
+  }
+  .studio .paper {
+    padding: 5%;
+  }
+  .studio .grid article {
+    padding: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio html {
+    scroll-behavior: auto;
+  }
+}
+.studio {
+  background:
+    radial-gradient(ellipse 60% 620px at 80% 13%, #182440, transparent), #080b13;
+}
+.studio header {
+  padding: 18px 0;
+}
+.studio .logo b {
+  border-radius: 14px 14px 14px 3px;
+}
+.studio .btn {
+  background: #8cf4df;
+  padding: 14px 21px;
+}
+.studio header .btn {
+  background: transparent;
+  color: white;
+  border: 1px solid #fff5;
+  font-size: 14px;
+  padding: 10px 18px;
+}
+.studio header .btn:hover {
+  background: #8cf4df;
+  color: #080b13;
+}
+.studio .hero {
+  grid-template-columns: 1fr 1.12fr;
+  gap: 4%;
+  padding: clamp(48px, 6vw, 92px) 0;
+}
+.studio .hero > div {
+  min-width: 0;
+}
+.studio h1 {
+  font-size: clamp(44px, 5.5vw, 74px);
+  letter-spacing: -0.055em;
+  font-weight: 660;
+  line-height: 1.03;
+  margin: 22px 0;
+}
+.studio em,
+.studio small,
+.studio article a {
+  color: #8cf4df;
+}
+.studio .hero p {
+  font-size: clamp(16px, 1.5vw, 19px);
+  max-width: 44ch;
+  line-height: 1.6;
+}
+.studio .hero small {
+  font-size: 11px;
+}
+.studio i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #8cf4df;
+  box-shadow: 0 0 12px #52ffc4;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.studio .pricing {
+  color: #bbc6d6;
+  font-size: 14px;
+}
+.studio .secondary {
+  font-weight: 550;
+  font-size: 15px;
+}
+.studio .stage {
+  border: 1px solid #ffffff26;
+  border-radius: 23px;
+  padding: 12px;
+  background: linear-gradient(130deg, #b7d2ff25, #7294e50a);
+  box-shadow: 0 26px 70px #0005;
+}
+.studio .browser {
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f5f7fc;
+  container-type: inline-size;
+}
+.studio .bar,
+.studio .strip,
+.studio .switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.studio .bar {
+  background: #222b40;
+  color: #d2d9e8;
+  font-size: 12px;
+  padding: 10px 16px;
+}
+.studio .bar span:first-child {
+  font-size: 8px;
+  color: #a5b1c7;
+}
+.studio .demo {
+  min-height: 66cqw;
+}
+.studio .sky {
+  background:
+    linear-gradient(90deg, #08282cba, transparent 73%),
+    url(ridge.svg) center/cover;
+  height: 56cqw;
+  padding: 5cqw;
+  color: white;
+}
+.studio .brand {
+  font: 600 2.8cqw Georgia;
+}
+.studio .slogan {
+  font: 5.9cqw/1.04 Georgia;
+  margin: 8cqw 0 4cqw;
+  letter-spacing: -0.03em;
+}
+.studio .sky a {
+  font-size: max(10px, 2cqw);
+  background: #fff4d9;
+  padding: 1.6cqw 2.7cqw;
+  color: #163936;
+  border-radius: 24px;
+  font-weight: 650;
+}
+.studio .strip {
+  padding: 0 5%;
+  height: 10cqw;
+  color: #1f4233;
+  background: #fcf6e9;
+  font: 2.5cqw Georgia;
+}
+.studio .switch {
+  justify-content: center;
+  gap: 5px;
+  margin: 18px auto 0;
+}
+.studio .switch button {
+  border: 0;
+  background: transparent;
+  font: 550 13px system-ui;
+  color: #bcc7dc;
+  padding: 8px 13px;
+  border-radius: 22px;
+  cursor: pointer;
+}
+.studio .switch button[aria-pressed="true"] {
+  background: #8cf4df20;
+  color: #8cf4df;
+}
+.studio .switch button:hover {
+  color: white;
+}
+.studio figcaption {
+  text-align: center;
+  color: #9eaac2;
+}
+.studio .paper p {
+  color: #40506a;
+}
+.studio .paper {
+  padding: 4%;
+}
+.studio .paper .row {
+  padding: 8px;
+}
+.studio .paper .job {
+  padding: 10px;
+}
+.studio .paper hr {
+  border: 0;
+  border-top: 1px solid #ddd;
+}
+.studio article {
+  background: linear-gradient(150deg, #151d2e, #0f121b);
+}
+.studio #work article {
+  border-top: 2px solid #83e7d4;
+}
+.studio #work article:nth-child(2) {
+  border-top-color: #a5a4ff;
+}
+.studio #work article:last-child {
+  border-top-color: #73b6ff;
+}
+@media (max-width: 900px) {
+  .studio .hero {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+  .studio .hero figure {
+    width: min(100%, 600px);
+    margin: auto;
+  }
+  .studio .hero p {
+    max-width: 56ch;
+  }
+  .studio nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .studio header {
+    gap: 15px;
+  }
+  .studio h1 {
+    font-size: clamp(42px, 10vw, 68px);
+  }
+}
+@media (max-width: 520px) {
+  .studio header .btn {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+  .studio .logo {
+    font-size: 16px;
+  }
+  .studio .logo b {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+    margin-right: 6px;
+  }
+  .studio nav {
+    font-size: 13px;
+  }
+  .studio .stage {
+    padding: 6px;
+  }
+  .studio .switch button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .studio .actions {
+    gap: 12px;
+  }
+  .studio .actions .btn,
+  .studio .secondary {
+    font-size: 13px;
+  }
+  .studio .paper .job {
+    font-size: 11px;
+  }
+  .studio .hero small {
+    font-size: 10px;
+  }
+}
+.studio h1,
+.studio h2,
+.studio h3,
+.studio strong,
+.studio b {
+  font-weight: 700;
+}
+.studio p {
+  margin: 1em 0;
+}
+.studio ul {
+  list-style: disc;
+}
+.studio button {
+  cursor: pointer;
+}
+.studio .paper hr {
+  margin: 8px 0;
+}
+.studio .mock span {
+  margin-top: 18px;
+}
+.studio .sky a {
+  display: inline-block;
+}
+.studio .hero small {
+  display: inline-block;
+}
+.studio .vista {
+  background: white;
+}

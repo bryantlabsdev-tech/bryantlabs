@@ -1,0 +1,364 @@
+import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import Process from "./components/sections/Process";
+import Support from "./components/sections/Support";
+import Pricing from "./components/sections/Pricing";
+import Contact from "./components/sections/Contact";
+import ErrorBoundary from "./components/ui/ErrorBoundary";
+import AnalyticsPageTracker from "./components/analytics/AnalyticsPageTracker";
+import DeveloperAnalyticsOptOut from "./components/analytics/DeveloperAnalyticsOptOut";
+import MarketingStructuredData from "./components/seo/MarketingStructuredData";
+import { usePageMeta } from "./hooks/usePageMeta";
+import "./Studio.css";
+
+const views = [
+  ["Meadow & Pine", "Concept website for a landscaping business"],
+  ["Stackless", "Stackless dispatch illustration with sample jobs"],
+  ["Inquiry workflow", "Example of an automated quote request"],
+];
+function Showcase() {
+  const [view, setView] = useState(0);
+  return (
+    <figure>
+      <div className="stage">
+        <div className="browser">
+          <div className="bar">
+            <span>● ● ●</span>
+            <span>{views[view][0]}</span>
+            <span>↗</span>
+          </div>
+          <div className="demo vista" hidden={view !== 0}>
+            <div className="sky">
+              <div className="brand">▲ Meadow &amp; Pine</div>
+              <div className="slogan">
+                Outdoor spaces,
+                <br />
+                made for living.
+              </div>
+              <a href="/websites">Explore this package ↗</a>
+            </div>
+            <div className="strip">
+              Landscape design <b>✳</b> Garden care <b>✳</b> Seasonal cleanup
+            </div>
+          </div>
+          <div className="demo" hidden={view !== 1}>
+            <div className="paper">
+              <div className="row">
+                <strong>◩ Stackless</strong>
+                <b>Dispatch</b>
+              </div>
+              <hr />
+              <div className="row">
+                <b>Today’s jobs</b>
+                <small>3 crews</small>
+              </div>
+              <div className="row job">
+                <b>8 AM · Roof inspection</b>
+                <span>Complete</span>
+              </div>
+              <div className="row job">
+                <b>10 AM · Fence repair</b>
+                <span>On site</span>
+              </div>
+              <div className="row job">
+                <b>2 PM · Patio estimate</b>
+                <span>Scheduled</span>
+              </div>
+            </div>
+          </div>
+          <div className="demo paper" hidden={view !== 2}>
+            <strong>Quote requests</strong>
+            <p>New inquiry · Garden care</p>
+            <div className="job">✓ &nbsp; Request received from website</div>
+            <div className="job">✓ &nbsp; Customer sent a confirmation</div>
+            <div className="job">✓ &nbsp; Estimate assigned to the team</div>
+          </div>
+        </div>
+      </div>
+      <div className="switch">
+        {["Website", "Dispatch", "Automation"].map((label, i) => (
+          <button
+            key={label}
+            aria-pressed={view === i}
+            onClick={() => setView(i)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <figcaption aria-live="polite">{views[view][1]}</figcaption>
+    </figure>
+  );
+}
+function Websites() {
+  return (
+    <>
+      <section className="hero">
+        <div>
+          <small>Small business websites · From $500</small>
+          <h1>
+            Turn local searches into <em>quote requests.</em>
+          </h1>
+          <p>
+            Show what you do, where you work, and how to book you. Give
+            customers a clear next step from the moment they land on your site.
+          </p>
+          <div className="actions">
+            <a className="btn" href="#contact">
+              Get a free quote ↗
+            </a>
+            <a href="#packages">Compare packages ↓</a>
+          </div>
+        </div>
+        <figure>
+          <div className="screen">
+            <div className="mock">
+              <b>✳ &nbsp; Meadow &amp; Pine</b>
+              <h2>A yard to come home to.</h2>Garden care and seasonal cleanups
+              in Columbus.
+              <br />
+              <br />
+              <span>Request an estimate →</span>
+              <div className="row">
+                <b>Lawn care</b>
+                <b>Planting</b>
+                <b>Cleanups</b>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            Sample design for a fictional landscaping company
+          </figcaption>
+        </figure>
+      </section>
+      <section id="packages">
+        <small>Website packages</small>
+        <h2>Choose your starting point.</h2>
+        <div className="grid">
+          <article>
+            <small>Starter</small>
+            <div className="price">$500</div>
+            <p>For a first site with one clear offer.</p>
+            <ul>
+              <li>One mobile-friendly page</li>
+              <li>Services and service area</li>
+              <li>Contact form and tap-to-call link</li>
+            </ul>
+          </article>
+          <article>
+            <small>Professional</small>
+            <div className="price">$1,000</div>
+            <p>For customers who want to see your work before booking.</p>
+            <ul>
+              <li>Up to five responsive pages</li>
+              <li>Photo gallery and basic search setup</li>
+              <li>Contact form and booking integration</li>
+            </ul>
+          </article>
+          <article>
+            <small>Premium</small>
+            <div className="price">From $2,000</div>
+            <p>For businesses that need a custom workflow.</p>
+            <ul>
+              <li>Custom page layouts</li>
+              <li>Online payment integration</li>
+              <li>Automated confirmations or follow-ups</li>
+            </ul>
+          </article>
+        </div>
+        <p>
+          Final pricing depends on scope. We’ll confirm hosting, domain, and
+          third-party costs before you commit.
+        </p>
+        <div className="box">
+          <h3>Optional care · $49–$149/month</h3>
+          <p>
+            Keep your site current with updates, monitoring, and support. We’ll
+            agree on the included work before you sign up.
+          </p>
+        </div>
+        <a className="btn" href="#contact">
+          Get a free quote ↗
+        </a>
+      </section>
+      <section>
+        <h2>Before we start</h2>
+        <details>
+          <summary>What should I send?</summary>
+          <p>
+            Your business name, services, location, and what you want customers
+            to do. Send a logo, photos, or a link to your existing site if you
+            have them.
+          </p>
+        </details>
+        <details>
+          <summary>When do I pay?</summary>
+          <p>
+            We agree on the scope and milestones first. A 25% deposit starts
+            development. The remaining balance is due before launch or handoff.
+          </p>
+        </details>
+        <details>
+          <summary>Can you work with my current site?</summary>
+          <p>
+            Yes. Send the link and tell us where customers get stuck. We’ll
+            recommend a focused fix or a rebuild based on what you need.
+          </p>
+        </details>
+      </section>
+    </>
+  );
+}
+function Overview() {
+  return (
+    <>
+      <section className="hero">
+        <div>
+          <small>
+            <i></i> Bryant Labs · Software studio
+          </small>
+          <h1>
+            Websites that
+            <br />
+            <em>win you work.</em>
+          </h1>
+          <p>
+            Make it easy for customers to find you, see what you do, and request
+            a quote. We also build the tools to manage the work that follows.
+          </p>
+          <div className="actions">
+            <a className="btn" href="#contact">
+              Get a free quote ↗
+            </a>
+            <a className="secondary" href="#work">
+              View our work ↓
+            </a>
+          </div>
+          <a className="pricing" href="/websites">
+            Website packages from $500 →
+          </a>
+        </div>
+        <Showcase />
+      </section>
+      <section id="work">
+        <small>Selected work</small>
+        <h2>Explore our projects.</h2>
+        <div className="grid">
+          <article>
+            <h3>Stackless</h3>
+            <p>
+              Contractors can assign crews, schedule jobs, and collect photos
+              from the field in one place.
+            </p>
+            <a href="https://stack-less.vercel.app/">Visit Stackless ↗</a>
+          </article>
+          <article>
+            <h3>TrackoraAI</h3>
+            <p>
+              A coaching app that helps users practice with AI-generated
+              sessions and manage their subscriptions.
+            </p>
+            <a href="https://trackoraai.com/">Visit TrackoraAI ↗</a>
+          </article>
+          <article>
+            <h3>Ummah</h3>
+            <p>
+              A community platform for sharing short videos and following
+              conversations across web and mobile.
+            </p>
+            <a href="https://theummah.app/">Visit Ummah ↗</a>
+          </article>
+        </div>
+      </section>
+      <section id="services">
+        <small>Services</small>
+        <h2>What would make your day easier?</h2>
+        <div className="grid">
+          <article>
+            <h3>More inquiries</h3>
+            <p>
+              Show your work and let customers request a quote or book a visit
+              from their phone.
+            </p>
+            <a href="/websites">Compare website packages →</a>
+          </article>
+          <article>
+            <h3>Fewer spreadsheets</h3>
+            <p>
+              Give your team a shared view of customers, schedules, and
+              payments. Custom systems start at $3,000.
+            </p>
+          </article>
+          <article>
+            <h3>Less busywork</h3>
+            <p>
+              Connect your existing tools so new requests reach the right person
+              and get a timely follow-up.
+            </p>
+          </article>
+        </div>
+      </section>
+    </>
+  );
+}
+export default function Studio({ websites = false }) {
+  const { hash, pathname } = useLocation();
+  usePageMeta({
+    path: pathname,
+    enabled: true,
+    title: websites
+      ? "Small business websites from $500 | Bryant Labs"
+      : "Bryant Labs | Websites, apps and automation",
+    description: websites
+      ? "Compare website packages for small businesses and request a free quote."
+      : "Explore Bryant Labs websites, custom apps and automation for growing businesses.",
+  });
+  useEffect(() => {
+    const id = hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, [hash, pathname]);
+  return (
+    <>
+      <MarketingStructuredData />
+      <DeveloperAnalyticsOptOut />
+      <AnalyticsPageTracker />
+      <div className="studio">
+        <header>
+          <a className="logo" href="/">
+            <b>BL</b>Bryant Labs
+          </a>
+          <nav>
+            <a href="/websites">Websites</a>
+            <a href="/#work">Work</a>
+            <a href="/#services">Services</a>
+            <a href="/client-login">Client login ↗</a>
+          </nav>
+          <a className="btn" href="#contact">
+            Get a free quote ↗
+          </a>
+        </header>
+        <main>{websites ? <Websites /> : <Overview />}</main>
+      </div>
+      {!websites && (
+        <>
+          <Process />
+          <Pricing />
+          <Support />
+        </>
+      )}
+      <ErrorBoundary sectionName="Contact">
+        <Contact />
+      </ErrorBoundary>
+      <div className="studio">
+        <footer>
+          Bryantlabs LLC<a href="/#process">Process</a>
+          <a href="/#pricing">Pricing</a>
+          <a href="/#support">Support</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="mailto:projects@bryantlabs.dev">projects@bryantlabs.dev</a>
+        </footer>
+      </div>
+    </>
+  );
+}
