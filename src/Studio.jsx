@@ -103,8 +103,8 @@ function Websites() {
             Get a free homepage preview tailored to your business. Ask for changes or walk away at no cost. If you love it, the finished Starter site is $500, payable before launch.
           </p>
           <div className="actions">
-            <a className="btn" href="#contact">
-              Request a free preview ↗
+            <a className="btn" href="/preview">
+              Build my free preview ↗
             </a>
             <a href="#packages">Compare packages ↓</a>
           </div>
@@ -176,7 +176,7 @@ function Websites() {
             agree on the included work before you sign up.
           </p>
         </div>
-        <a className="btn" href="#contact">
+        <a className="btn" href="/preview">
           Free preview ↗
         </a>
       </section>
@@ -224,8 +224,8 @@ function Overview() {
             See a homepage designed for your business before you pay. Ask for changes or walk away for free. Like it? We’ll finish and launch your one-page site for $500.
           </p>
           <div className="actions">
-            <a className="btn" href="#contact">
-              Request a free preview ↗
+            <a className="btn" href="/preview">
+              Build my free preview ↗
             </a>
             <a className="secondary" href="#work">
               View our work ↓
@@ -346,7 +346,7 @@ export default function Studio({ websites = false }) {
             <a href="/#services">Services</a>
             <a href="/client-login">Client login ↗</a>
           </nav>
-          <a className="btn" href="#contact">
+          <a className="btn" href="/preview">
             Free preview ↗
           </a>
         </header>

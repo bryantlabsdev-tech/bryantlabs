@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import SiteLayout from "./components/layout/SiteLayout";
 import Studio from "./Studio";
 
+const InstantPreview = lazy(() => import("./InstantPreview"));
 const ProtectedAdminRoute = lazy(
   () => import("./components/admin/ProtectedAdminRoute"),
 );
@@ -33,6 +34,7 @@ export default function App() {
           <Route element={<ProtectedAdminRoute />}>
             <Route path="admin" element={<AdminDashboardPage />} />
           </Route>
+          <Route path="/preview" element={<InstantPreview />} />
           <Route path="/" element={<Studio />} />
           <Route path="/websites" element={<Studio websites />} />
           <Route element={<SiteLayout />}>
