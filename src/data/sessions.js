@@ -1,6 +1,6 @@
 export const primaryCta = "Send project brief"
 export const discoveryRequestCta = "Send project brief"
-export const intakeSubmitCta = "Send brief — get a reply by email"
+export const intakeSubmitCta = "Send request"
 export const secondaryCta = "View Projects"
 
 /** Post–intake-review planning options (reference / CRM). */
@@ -36,13 +36,13 @@ export const sessionIntakeSectionTitle = "Tell us what you're building"
 export const sessionIntakeSectionDescription =
   "Websites, web apps, and internal tools — rough notes are fine. Nothing here commits you to paid work."
 
-export const landingIntakeTitle = "Websites, apps, and systems—built with clarity"
+export const landingIntakeTitle = "Request a free preview or discuss a project"
 
 export const landingIntakeDescription =
-  "Share a short brief. We reply by email within 1–2 business days with clear next steps—no pitch, no obligation."
+  "For a free homepage preview, select Website and tell us your business name, services and location. We’ll email you within 1–2 business days. No purchase required."
 
 export const landingIntakeMobileLead =
-  "Free brief · email reply in 1–2 business days · websites, apps, and internal tools"
+  "For a free preview, choose Website and describe your business. We’ll reply in 1–2 business days."
 
 /** Intake budget bands — display labels match CRM values. */
 export const intakeBudgetOptions = [
@@ -79,7 +79,7 @@ export const sessionIntakeContextDescription =
   "Pick the closest fit so we can respond with the right questions."
 
 export const intakeContextOptions = [
-  { value: "Website or marketing site", label: "Website / marketing site" },
+  { value: "Website or marketing site", label: "Website / free homepage preview" },
   { value: "Web app or dashboard", label: "Web app or dashboard" },
   { value: "Mobile app", label: "Mobile app" },
   { value: "New product or MVP", label: "New product or MVP" },
@@ -93,7 +93,7 @@ export function getProjectSummaryPlaceholder(projectType) {
   const type = String(projectType ?? "").trim()
 
   if (type.includes("Website")) {
-    return "New site or redesign, pages needed, current URL, and goals (leads, brand, bookings, etc.)."
+    return "Example: I’d like a free preview for Pine Auto Care in Austin. We offer mobile detailing and want more bookings."
   }
 
   if (type.includes("Web app")) {

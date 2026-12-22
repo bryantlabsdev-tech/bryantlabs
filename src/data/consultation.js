@@ -1,7 +1,7 @@
-export const projectForwardTitle = "How projects move forward"
+export const projectForwardTitle = "How custom projects work"
 
 export const projectForwardIntro =
-  "Free intake for fit and scope alignment, then milestone-based delivery with approvals between phases—paid discovery when requirements need hardening before a build quote."
+  "The $500 Starter website follows a simpler process. Review your free homepage preview, ask for changes and pay only if you decide to launch. The steps below apply to custom builds."
 
 export const projectForwardSteps = [
   {

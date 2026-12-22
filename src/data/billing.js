@@ -4,7 +4,7 @@ export const billingIntro =
   "A 25% kickoff deposit secures planning and scheduling before build work. The remaining balance is paid through approved milestones, with final delivery settled before handoff."
 
 export const pricingPaymentNote =
-  "When you approve a build plan: a 25% kickoff deposit opens the calendar; the balance follows approved milestones. Paid discovery or strategy is optional, agreed in advance—and credits toward kickoff if you proceed."
+  "Starter website · $0 upfront. Review a free homepage preview and request changes. If you proceed, pay $500 before launch or handoff. Custom builds require a 25% deposit and milestone payments."
 
 export const billingPhases = [
   {
