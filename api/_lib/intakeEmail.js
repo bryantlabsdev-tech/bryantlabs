@@ -1,6 +1,32 @@
 export { sendIntakeEmails } from "./email/flows.js"
 
 export function readIntakePayload(body) {
+  if (body.instantPreview) {
+    const { business, services, style, updates, launch } = body.instantPreview
+    const clean = (value, max) => typeof value === "string"
+      ? value.replace(/\p{Cc}/gu, " ").trim().slice(0, max) : ""
+    const name = clean(business, 60)
+    const work = clean(services, 220)
+    const theme = ["Studio", "Editorial", "Bold"].includes(style) ? style : "Studio"
+    const email = clean(body.email, 254)
+    const stamp = new Date().toISOString()
+    const intent = launch === true ? "Starter launch inquiry" : "Preview only"
+    const consent = updates === true ? "Opted in" : "Not requested"
+    const url = "https://bryantlabs.dev/preview#" + encodeURIComponent(JSON.stringify([name, work, theme]))
+    return {
+      ...readIntakePayload({
+        fullName: name, company: name, email: /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) ? email : "",
+        website_url: body.website_url, turnstileToken: body.turnstileToken,
+        sessionId: "instant-preview", sessionName: intent, sessionPriceLabel: "Free",
+        intakeStage: "quick", intakeContext: "Website or marketing site",
+        projectSummary: work && name ? [intent, name, work, theme, "Website tips and offers: " + consent + " at " + stamp, url].join("\n") : "",
+        referenceLinks: url, budgetRange: launch === true ? "$500 Starter" : "Not sure yet",
+        platform: "Website", timeline: "To be discussed", submittedAt: stamp,
+        additionalNotes: "Website tips and offers: " + consent + " at " + stamp,
+      }),
+      previewLink: url, marketingRequested: updates === true, launchRequested: launch === true,
+    }
+  }
   const planningSession =
     body.planningSession ||
     body.selectedPlanningSession ||
