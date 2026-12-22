@@ -325,7 +325,23 @@ export default function Studio({ websites = false }) {
       <div className="studio">
         <header>
           <a className="logo" href="/">
-            <b>BL</b>Bryant Labs
+            <b aria-hidden="true" style={{ background: "none", verticalAlign: "middle" }}>
+              <svg width="100%" height="100%" viewBox="0 0 48 48" fill="none">
+                <defs>
+                  <linearGradient id="bryant-prism" x1="8" y1="3" x2="36" y2="43" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#9580ff" />
+                    <stop offset=".48" stopColor="#489dff" />
+                    <stop offset="1" stopColor="#22f0dd" />
+                  </linearGradient>
+                </defs>
+                <g transform="translate(5 0) skewX(-12)" fill="url(#bryant-prism)">
+                  <path d="M4 3H31L42 14V17L34 25H21L32 14L29 11H12Z" />
+                  <path d="M13 20H31L43 32V35L33 45H4L12 37H30L33 34L27 28H5Z" />
+                  <path d="M4 13H13L4 22ZM4 31H13L4 40Z" fill="#8cf4df" />
+                </g>
+              </svg>
+            </b>
+            Bryant Labs
           </a>
           <nav>
             <a href="/websites">Websites</a>
