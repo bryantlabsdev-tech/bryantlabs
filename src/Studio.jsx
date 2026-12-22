@@ -11,6 +11,9 @@ import MarketingStructuredData from "./components/seo/MarketingStructuredData";
 import { usePageMeta } from "./hooks/usePageMeta";
 import "./Studio.css";
 
+const projectCheckout =
+  "https://bryantlabs-app-services.ferrisbryant.chatgpt.site/#collection";
+
 const views = [
   ["Meadow & Pine", "Concept website for a landscaping business"],
   ["Stackless", "Stackless dispatch illustration with sample jobs"],
@@ -345,6 +348,7 @@ export default function Studio({ websites = false }) {
             <a href="/#work">Work</a>
             <a href="/#services">Services</a>
             <a href="/client-login">Client login ↗</a>
+            <a href={projectCheckout}>Pay for your project</a>
           </nav>
           <a className="btn" href="/preview">
             Free preview ↗
@@ -367,6 +371,7 @@ export default function Studio({ websites = false }) {
           Bryantlabs LLC<a href="/#process">Process</a>
           <a href="/#pricing">Pricing</a>
           <a href="/#support">Support</a>
+          <a href={projectCheckout}>Pay for your project</a>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
           <a href="mailto:projects@bryantlabs.dev">projects@bryantlabs.dev</a>
