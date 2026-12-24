@@ -1,3 +1,4 @@
+import Rescue from "./Rescue";
 import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import Process from "./components/sections/Process";
@@ -301,15 +302,15 @@ function Overview() {
     </>
   );
 }
-export default function Studio({ websites = false }) {
+export default function Studio({ websites = false, rescue = false }) {
   const { hash, pathname } = useLocation();
   usePageMeta({
     path: pathname,
     enabled: true,
-    title: websites
+    title: rescue ? "App Rescue | Bug fixes from $99 | Bryant Labs" : websites
       ? "Small business websites from $500 | Bryant Labs"
       : "Bryant Labs | Websites, apps and automation",
-    description: websites
+    description: rescue ? "Request a free review of a login, checkout, database or deployment issue. Small fixes start at $99." : websites
       ? "Get a free homepage preview with $0 upfront. A finished one-page Starter website costs $500."
       : "Request a free homepage preview with $0 upfront. Bryant Labs builds websites, custom apps and automation.",
   });
@@ -345,27 +346,26 @@ export default function Studio({ websites = false }) {
           </a>
           <nav>
             <a href="/websites">Websites</a>
+            <a href="/rescue">App Rescue</a>
             <a href="/#work">Work</a>
             <a href="/#services">Services</a>
             <a href="/client-login">Client login ↗</a>
             <a href={projectCheckout}>Pay for your project</a>
           </nav>
-          <a className="btn" href="/preview">
-            Free preview ↗
-          </a>
+          <a className="btn" href={rescue ? "#review" : "/preview"}>{rescue ? "Free review ↗" : "Free preview ↗"}</a>
         </header>
-        <main>{websites ? <Websites /> : <Overview />}</main>
+        <main>{rescue ? <Rescue /> : websites ? <Websites /> : <Overview />}</main>
       </div>
-      {!websites && (
+      {!rescue && !websites && (
         <>
           <Process />
           <Pricing />
           <Support />
         </>
       )}
-      <ErrorBoundary sectionName="Contact">
+      {!rescue && <ErrorBoundary sectionName="Contact">
         <Contact />
-      </ErrorBoundary>
+      </ErrorBoundary>}
       <div className="studio">
         <footer>
           Bryantlabs LLC<a href="/#process">Process</a>

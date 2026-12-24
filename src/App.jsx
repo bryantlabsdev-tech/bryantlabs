@@ -36,6 +36,7 @@ export default function App() {
           </Route>
           <Route path="/preview" element={<InstantPreview />} />
           <Route path="/" element={<Studio />} />
+          <Route path="/rescue" element={<Studio rescue />} />
           <Route path="/websites" element={<Studio websites />} />
           <Route element={<SiteLayout />}>
             <Route path="client-login" element={<ClientLoginPage />} />
